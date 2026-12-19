@@ -61,7 +61,7 @@ public static class TestEngineEndpoints
         db.QuestionSets.Where(s => s.Status == SetStatus.Active
                                    && s.Questions.Count(q => q.CurrentVersionId != null) >= minQuestions);
 
-    private static async Task<CandidateAttemptDto> GetAttemptAsync(HttpContext http, AppDbContext db, AttemptLifecycle lifecycle,
+    internal static async Task<CandidateAttemptDto> GetAttemptAsync(HttpContext http, AppDbContext db, AttemptLifecycle lifecycle,
         IOptions<AssessmentOptions> options, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;

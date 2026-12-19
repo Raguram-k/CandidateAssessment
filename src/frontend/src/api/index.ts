@@ -1,7 +1,7 @@
 import type {
   AttemptDetail, AttemptStatus, AuditEntry, CandidateAttempt, CandidateFilters, CandidateRow, CurrentQuestion,
   CreateStaffInput, DashboardData, StaffAccount, UpdateStaffInput, FeedbackInput, ImportReport, IssuedCode, Language, ProctorEvent, Question, QuestionInput,
-  QuestionSet, RegisterCandidate, SectionCode, Settings, StaffProfile, StaffUser,
+  QuestionSet, RegisterCandidate, CandidateOwnProfile, StaffCandidateProfile, SectionCode, Settings, StaffProfile, StaffUser,
 } from './types';
 import { realCandidateApi, realStaffApi } from './real';
 import { mockCandidateApi, mockStaffApi } from './mock/mockApi';
@@ -10,6 +10,7 @@ export interface CandidateApi {
   signIn(phone: string, accessCode: string): Promise<void>;
   signOut(): Promise<void>;
   getAttempt(): Promise<CandidateAttempt>;
+  getProfile(): Promise<CandidateOwnProfile>;
   acceptInstructions(): Promise<void>;
   startSection(section: SectionCode, language?: string): Promise<{ attemptSectionId: number }>;
   getCurrent(attemptSectionId: number): Promise<CurrentQuestion>;
@@ -52,6 +53,7 @@ export interface StaffApi {
   resetStaffPassword(id: number, newPassword: string, confirmPassword: string): Promise<void>;
   changeOwnPassword(currentPassword: string, newPassword: string): Promise<void>;
   getProfile(): Promise<StaffProfile>;
+  getCandidate(candidateId: number): Promise<StaffCandidateProfile>;
   updateProfile(displayName: string): Promise<StaffProfile>;
 }
 

@@ -91,7 +91,7 @@ export default function AttemptDetailPage() {
 
         <div className="stack">
           <div className="card">
-            <div className="card-header"><h3>Candidate</h3></div>
+            <div className="card-header"><h3>Candidate</h3><Link to={`/staff/candidates/${a.candidate.id}`} className="small no-print">Full profile →</Link></div>
             <dl className="card-body kv">
               <dt>Name</dt><dd>{a.candidate.name}</dd>
               <dt>Phone</dt><dd className="mono">{a.candidate.phone}</dd>

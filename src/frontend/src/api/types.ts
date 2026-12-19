@@ -67,9 +67,22 @@ export interface StaffProfile {
   recentActivity: ProfileActivity[];
 }
 
+/** Staff view of one candidate and all their attempts (each attempt is a candidate-list row). */
+export interface StaffCandidateProfile {
+  id: number; name: string; phone: string; email: string | null; registeredAt: string; registeredBy: string;
+  isLocked: boolean; attempts: CandidateRow[];
+}
+
 export interface StaffAccount { id: number; username: string; displayName: string; roles: StaffRole[]; isActive: boolean; createdAt: string; isLocked: boolean }
 export interface CreateStaffInput { username: string; displayName: string; password: string; roles: StaffRole[]; confirmPassword: string }
 export interface UpdateStaffInput { displayName: string; roles: StaffRole[]; isActive: boolean; confirmPassword: string }
+
+/** The candidate's own profile: read-only, masked contact details, no scores. */
+export interface CandidateOwnProfile {
+  name: string; phoneMasked: string; emailMasked: string | null; attemptNo: number; status: AttemptStatus;
+  registeredAt: string; codeExpiresAt: string; instructionsAccepted: boolean; timeLimitMinutes: number;
+  sections: CandidateSectionState[];
+}
 
 export interface SectionScore { score: number; maxScore: number; languageName?: string }
 

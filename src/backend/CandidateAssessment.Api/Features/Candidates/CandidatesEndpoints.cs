@@ -58,9 +58,11 @@ public static class CandidatesEndpoints
     }
 
     /// <summary>The rows behind the candidate list and the results report (FR-21, FR-34).</summary>
-    public static async Task<List<CandidateRowDto>> SearchAsync(AppDbContext db, CandidateFilters f, int flagThreshold, CancellationToken ct)
+    public static async Task<List<CandidateRowDto>> SearchAsync(AppDbContext db, CandidateFilters f, int flagThreshold, CancellationToken ct,
+        long? candidateId = null)
     {
         var q = db.Attempts.AsNoTracking().AsQueryable();
+        if (candidateId is { } cid) q = q.Where(a => a.CandidateId == cid);
         var text = f.Q?.Trim();
         if (!string.IsNullOrEmpty(text))
         {

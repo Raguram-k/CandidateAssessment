@@ -119,6 +119,20 @@ export const mockCandidateApi: CandidateApi = {
 
   async signOut() { sessionStorage.removeItem(CAND_KEY); },
 
+  async getProfile() {
+    const view = await mockCandidateApi.getAttempt();
+    const d = getDb();
+    const a = candidateAttempt();
+    const c = d.candidates.find((x) => x.id === a.candidateId)!;
+    const [local, domain] = (c.email ?? '').split('@');
+    return {
+      name: c.name, phoneMasked: c.phone.slice(0, 2) + '•'.repeat(5) + c.phone.slice(-3),
+      emailMasked: c.email ? local.slice(0, 2) + '•'.repeat(Math.min(Math.max(local.length - 2, 1), 6)) + '@' + domain : null,
+      attemptNo: a.attemptNo, status: a.status, registeredAt: a.createdAt, codeExpiresAt: a.codeExpiresAt,
+      instructionsAccepted: view.instructionsAccepted, timeLimitMinutes: view.timeLimitMinutes, sections: view.sections,
+    };
+  },
+
   async getAttempt() {
     await delay(120);
     sweep();
@@ -320,6 +334,20 @@ export const mockStaffApi: StaffApi = {
     await delay();
     requireRole('Admin', 'Interviewer');
     return search(f);
+  },
+
+  async getCandidate(candidateId) {
+    await delay();
+    requireRole('Admin', 'Interviewer');
+    const d = getDb();
+    const c = d.candidates.find((x) => x.id === candidateId);
+    if (!c) fail(404, 'Candidate not found.');
+    return {
+      id: c!.id, name: c!.name, phone: c!.phone, email: c!.email ?? null, registeredAt: c!.createdAt,
+      registeredBy: d.staff.find((s) => s.username === c!.createdBy)?.displayName ?? c!.createdBy,
+      isLocked: (failures.get(c!.phone)?.until ?? 0) > Date.now(),
+      attempts: search({}).filter((r) => r.candidateId === candidateId).sort((x, y) => y.attemptNo - x.attemptNo),
+    };
   },
 
   async registerCandidate(input) {

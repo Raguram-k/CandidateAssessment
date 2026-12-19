@@ -17,6 +17,7 @@ import Results from './Results';
 import AuditLog from './AuditLog';
 import StaffAccounts from './StaffAccounts';
 import Profile from './Profile';
+import CandidateProfilePage from './CandidateProfile';
 import './staff.css';
 
 interface Session { user: StaffUser | null; setUser: (u: StaffUser | null) => void }
@@ -107,6 +108,7 @@ export default function StaffApp() {
           <Route index element={user ? <Navigate to={homeFor(user)} replace /> : <Navigate to="/staff/sign-in" replace />} />
           <Route path="dashboard" element={<RequireRole roles={['Admin']}><Dashboard /></RequireRole>} />
           <Route path="candidates" element={<RequireRole roles={['Admin', 'Interviewer']}><Candidates /></RequireRole>} />
+          <Route path="candidates/:candidateId" element={<RequireRole roles={['Admin', 'Interviewer']}><CandidateProfilePage /></RequireRole>} />
           <Route path="attempts/:attemptId" element={<RequireRole roles={['Admin', 'Interviewer']}><AttemptDetailPage /></RequireRole>} />
           <Route path="results" element={<RequireRole roles={['Admin']}><Results /></RequireRole>} />
           <Route path="questions" element={<RequireRole roles={['QuestionAuthor']}><QuestionBank /></RequireRole>} />

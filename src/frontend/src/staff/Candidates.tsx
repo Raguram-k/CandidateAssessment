@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { CandidateFilters, IssuedCode } from '../api/types';
 import {
@@ -41,7 +41,7 @@ export default function Candidates() {
                   <tr key={r.attemptId} className="row-link" tabIndex={0}
                     onClick={() => navigate(`/staff/attempts/${r.attemptId}`)}
                     onKeyDown={(e) => e.key === 'Enter' && navigate(`/staff/attempts/${r.attemptId}`)}>
-                    <td><b>{r.name}</b>{r.email && <div className="small muted">{r.email}</div>}</td>
+                    <td><Link to={`/staff/candidates/${r.candidateId}`} className="cand-name-link" title="Open candidate profile" onClick={(e) => e.stopPropagation()}><b>{r.name}</b></Link>{r.email && <div className="small muted">{r.email}</div>}</td>
                     <td className="mono nowrap">{maskPhone(r.phone)}</td>
                     <td>#{r.attemptNo}</td>
                     <td><StatusBadge status={r.status} />{r.resumeCount > 0 && <div className="small muted">Resumed {r.resumeCount}×</div>}</td>

@@ -15,6 +15,7 @@ export const realCandidateApi: CandidateApi = {
   signIn: (phone, accessCode) => api('/candidate/session', json({ phone, accessCode })),
   signOut: () => api('/candidate/session', { method: 'DELETE' }),
   getAttempt: () => api('/candidate/attempt'),
+  getProfile: () => api('/candidate/profile'),
   acceptInstructions: () => api('/candidate/attempt/instructions', { method: 'POST' }),
   startSection: (section, language) => api('/candidate/sections', json({ section, language })),
   getCurrent: (id) => api(`/candidate/sections/${id}/current`),
@@ -71,5 +72,6 @@ export const realStaffApi: StaffApi = {
   resetStaffPassword: (id, newPassword, confirmPassword) => api(`/staff/users/${id}/password`, json({ newPassword, confirmPassword })),
   changeOwnPassword: (currentPassword, newPassword) => api('/staff/session/password', json({ currentPassword, newPassword })),
   getProfile: () => api('/staff/profile'),
+  getCandidate: (candidateId) => api(`/staff/candidates/${candidateId}`),
   updateProfile: (displayName) => api('/staff/profile', { method: 'PUT', body: JSON.stringify({ displayName }) }),
 };
