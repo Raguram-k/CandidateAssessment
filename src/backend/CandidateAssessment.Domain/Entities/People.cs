@@ -1,0 +1,33 @@
+using CandidateAssessment.Domain.Rules;
+
+namespace CandidateAssessment.Domain.Entities;
+
+public class StaffUser : Entity
+{
+    public required string Username { get; set; }
+    public required string DisplayName { get; set; }
+    public required string PasswordHash { get; set; }
+    public bool IsActive { get; set; } = true;
+    public SignInLockout Lockout { get; set; } = new();
+    public List<StaffUserRole> Roles { get; set; } = [];
+
+    public bool HasRole(StaffRole role) => Roles.Any(r => r.Role == role);
+}
+
+public class StaffUserRole : Entity
+{
+    public long StaffUserId { get; set; }
+    public StaffRole Role { get; set; }
+}
+
+public class Candidate : Entity
+{
+    public required string Name { get; set; }
+    /// <summary>10 digits, starting 6-9. Unique. See <see cref="PhoneNumber"/>.</summary>
+    public required string Phone { get; set; }
+    public string? Email { get; set; }
+    public long CreatedById { get; set; }
+    /// <summary>FR-4: failed access-code sign-ins, counted per person rather than per attempt.</summary>
+    public SignInLockout Lockout { get; set; } = new();
+    public List<Attempt> Attempts { get; set; } = [];
+}

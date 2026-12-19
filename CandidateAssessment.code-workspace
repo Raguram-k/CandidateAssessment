@@ -1,0 +1,110 @@
+{
+  "folders": [
+    {
+      "name": "root",
+      "path": "."
+    },
+    {
+      "name": "backend",
+      "path": "src/backend"
+    },
+    {
+      "name": "frontend",
+      "path": "src/frontend"
+    }
+  ],
+  "settings": {
+    "dotnet.defaultSolution": "CandidateAssessment.sln",
+    "editor.formatOnSave": true,
+    "files.exclude": {
+      "**/bin": true,
+      "**/obj": true
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[typescriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-dotnettools.csdevkit",
+      "ms-dotnettools.csharp",
+      "ms-mssql.mssql",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "humao.rest-client",
+      "editorconfig.editorconfig"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "build api",
+        "type": "process",
+        "command": "dotnet",
+        "args": [
+          "build",
+          "${workspaceFolder:root}/CandidateAssessment.sln"
+        ],
+        "problemMatcher": "$msCompile",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "test",
+        "type": "process",
+        "command": "dotnet",
+        "args": [
+          "test",
+          "${workspaceFolder:root}/CandidateAssessment.sln"
+        ],
+        "problemMatcher": "$msCompile",
+        "group": "test"
+      },
+      {
+        "label": "frontend dev",
+        "type": "shell",
+        "command": "npm run dev",
+        "options": {
+          "cwd": "${workspaceFolder:root}/src/frontend"
+        },
+        "isBackground": true,
+        "problemMatcher": []
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "API (.NET)",
+        "type": "coreclr",
+        "request": "launch",
+        "preLaunchTask": "build api",
+        "program": "${workspaceFolder:root}/src/backend/CandidateAssessment.Api/bin/Debug/net8.0/CandidateAssessment.Api.dll",
+        "cwd": "${workspaceFolder:root}/src/backend/CandidateAssessment.Api",
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Development",
+          "ASPNETCORE_URLS": "https://localhost:7180"
+        },
+        "serverReadyAction": {
+          "action": "openExternally",
+          "pattern": "Now listening on: (https?://\\S+)",
+          "uriFormat": "%s/swagger"
+        }
+      },
+      {
+        "name": "Frontend (Edge)",
+        "type": "msedge",
+        "request": "launch",
+        "url": "http://localhost:5173",
+        "webRoot": "${workspaceFolder:root}/src/frontend"
+      }
+    ]
+  }
+}

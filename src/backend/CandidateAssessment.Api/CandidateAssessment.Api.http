@@ -1,0 +1,9 @@
+@api = https://localhost:7180
+
+GET {{api}}/health
+
+###
+GET {{api}}/api/v1/candidate/ping
+
+###
+GET {{api}}/api/v1/staff/ping
