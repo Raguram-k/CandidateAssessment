@@ -9,6 +9,7 @@ import {
   errorMessage, fmtDateTime, fmtDuration, fmtTime, statusLabel, useLoad,
 } from '../components/ui';
 import { hasRole, useStaff } from './StaffApp';
+import { EditCandidateDialog } from './EditCandidateDialog';
 
 const EVENT_LABEL: Record<ProctorEventType, string> = {
   TabHidden: 'Left the tab', TabVisible: 'Returned to tab', WindowResized: 'Window resized',
@@ -17,7 +18,7 @@ const EVENT_LABEL: Record<ProctorEventType, string> = {
 const COUNTED: ProctorEventType[] = ['TabHidden', 'BackNavigation', 'CopyPaste', 'FullScreenExit', 'WindowResized'];
 const CLOSE_REASON = { Finished: 'Finished by candidate', TimeUp: 'Time ran out', ClosedByAdmin: 'Closed by admin', Malpractice: 'Closed: malpractice' };
 
-type Action = 'block' | 'unlock' | 'malpractice' | 'repermit' | 'code';
+type Action = 'block' | 'unlock' | 'malpractice' | 'repermit' | 'code' | 'edit';
 
 export default function AttemptDetailPage() {
   const { attemptId } = useParams();
@@ -91,7 +92,7 @@ export default function AttemptDetailPage() {
 
         <div className="stack">
           <div className="card">
-            <div className="card-header"><h3>Candidate</h3><Link to={`/staff/candidates/${a.candidate.id}`} className="small no-print">Full profile →</Link></div>
+            <div className="card-header"><h3>Candidate</h3><span className="row no-print">{isAdmin && <button className="btn btn-sm" onClick={() => setAction('edit')}>Edit</button>}<Link to={`/staff/candidates/${a.candidate.id}`} className="small">Full profile →</Link></span></div>
             <dl className="card-body kv">
               <dt>Name</dt><dd>{a.candidate.name}</dd>
               <dt>Phone</dt><dd className="mono">{a.candidate.phone}</dd>
@@ -162,9 +163,10 @@ export default function AttemptDetailPage() {
         </div>
       </div>
 
-      {action && action !== 'code' && (
+      {action && action !== 'code' && action !== 'edit' && (
         <ConfirmAction action={action} a={a} unlockTo={prevStatus as AttemptStatus} onClose={() => setAction(undefined)} onDone={reload} />
       )}
+      {action === 'edit' && <EditCandidateDialog candidate={a.candidate} onClose={() => setAction(undefined)} onSaved={reload} />}
       {action === 'code' && <NewCodeDialog a={a} onClose={() => setAction(undefined)} onDone={reload} />}
       {editRound && (
         <FeedbackDialog attemptId={a.attemptId} round={editRound.round} existing={editRound.existing} defaultName={user.displayName}
@@ -290,7 +292,7 @@ function ProctorCard({ s }: { s: SectionResult }) {
   );
 }
 
-const ACTION_TEXT: Record<Exclude<Action, 'code'>, { title: string; verb: string; danger?: boolean; help: string }> = {
+const ACTION_TEXT: Record<Exclude<Action, 'code' | 'edit'>, { title: string; verb: string; danger?: boolean; help: string }> = {
   block: { title: 'Block this attempt', verb: 'Block', help: 'The candidate can’t sign in until the attempt is unlocked. Answers and the clock are kept.' },
   unlock: { title: 'Unlock this attempt', verb: 'Unlock', help: 'The attempt goes back to the status it had before it was blocked.' },
   malpractice: { title: 'Mark as malpractice', verb: 'Mark malpractice', danger: true, help: 'This ends the attempt for good and closes any open section. It can’t be undone; the candidate can only be re-permitted.' },
@@ -299,7 +301,7 @@ const ACTION_TEXT: Record<Exclude<Action, 'code'>, { title: string; verb: string
 
 /** Sensitive actions ask for a reason and the staff member's password again. */
 function ConfirmAction({ action, a, unlockTo, onClose, onDone }: {
-  action: Exclude<Action, 'code'>; a: AttemptDetail; unlockTo: AttemptStatus; onClose: () => void; onDone: () => void;
+  action: Exclude<Action, 'code' | 'edit'>; a: AttemptDetail; unlockTo: AttemptStatus; onClose: () => void; onDone: () => void;
 }) {
   const t = ACTION_TEXT[action];
   const navigate = useNavigate();

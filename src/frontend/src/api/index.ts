@@ -26,6 +26,7 @@ export interface StaffApi {
 
   searchCandidates(filters: CandidateFilters): Promise<CandidateRow[]>;
   registerCandidate(input: RegisterCandidate): Promise<IssuedCode>;
+  updateCandidate(candidateId: number, input: RegisterCandidate): Promise<{ id: number; name: string; phone: string; email: string | null }>;
   getAttempt(attemptId: number): Promise<AttemptDetail>;
   regenerateCode(attemptId: number): Promise<IssuedCode>;
   changeStatus(attemptId: number, to: AttemptStatus, reason: string, password: string): Promise<void>;

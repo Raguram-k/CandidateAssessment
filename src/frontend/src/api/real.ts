@@ -33,6 +33,7 @@ export const realStaffApi: StaffApi = {
 
   searchCandidates: (f) => api(`/staff/candidates${filterQuery(f)}`),
   registerCandidate: (input) => api('/staff/candidates', json(input)),
+  updateCandidate: (candidateId, input) => api(`/staff/candidates/${candidateId}`, { method: 'PUT', body: JSON.stringify(input) }),
   getAttempt: (id) => api(`/staff/attempts/${id}`),
   regenerateCode: (id) => api(`/staff/attempts/${id}/access-code`, { method: 'POST' }),
   changeStatus: (id, to, reason, password) => api(`/staff/attempts/${id}/status`, json({ to, reason, password })),

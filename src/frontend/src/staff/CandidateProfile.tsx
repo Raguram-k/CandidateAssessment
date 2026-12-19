@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { CandidateRow, SectionCode } from '../api/types';
 import { ErrorAlert, FlagBadge, Loading, OutcomeBadge, PageHeader, StatusBadge, fmtDate, fmtDateTime, useLoad } from '../components/ui';
 import { ScoreCell } from './shared';
+import { hasRole, useStaff } from './StaffApp';
+import { EditCandidateDialog } from './EditCandidateDialog';
 
 const SECTIONS: SectionCode[] = ['TECH', 'SQL', 'APT'];
 const total = (r: CandidateRow) => {
@@ -14,6 +17,8 @@ const total = (r: CandidateRow) => {
 export default function CandidateProfilePage() {
   const { candidateId } = useParams();
   const navigate = useNavigate();
+  const isAdmin = hasRole(useStaff(), 'Admin');
+  const [editing, setEditing] = useState(false);
   const { data: c, error, reload } = useLoad(() => staffApi.getCandidate(Number(candidateId)), [candidateId]);
 
   if (error) return <ErrorAlert message={error} onRetry={reload} />;
@@ -49,7 +54,7 @@ export default function CandidateProfilePage() {
 
       <div className="cprof-grid">
         <section className="card" aria-labelledby="cprof-contact">
-          <div className="card-header"><h3 id="cprof-contact">Contact</h3></div>
+          <div className="card-header"><h3 id="cprof-contact">Contact</h3>{isAdmin && <button className="btn btn-sm" onClick={() => setEditing(true)}>Edit details</button>}</div>
           <dl className="card-body kv">
             <dt>Name</dt><dd>{c.name}</dd>
             <dt>Phone</dt><dd className="mono">{c.phone}</dd>
@@ -98,6 +103,7 @@ export default function CandidateProfilePage() {
           )}
         </section>
       </div>
+      {editing && <EditCandidateDialog candidate={c} onClose={() => setEditing(false)} onSaved={reload} />}
     </>
   );
 }

@@ -374,6 +374,29 @@ export const mockStaffApi: StaffApi = {
     return code;
   },
 
+  async updateCandidate(candidateId, input) {
+    await delay();
+    const u = requireRole('Admin');
+    const d = getDb();
+    const c = d.candidates.find((x) => x.id === candidateId);
+    if (!c) fail(404, 'Candidate not found.');
+    const name = input.name.trim();
+    const phone = input.phone.trim();
+    const email = input.email?.trim() || undefined;
+    if (!name || name.length > 100) fail(400, 'Enter the candidate’s name (up to 100 characters).');
+    if (!/^[6-9]\d{9}$/.test(phone)) fail(400, 'Phone number must be 10 digits and start with 6, 7, 8 or 9.');
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) fail(400, 'Enter a valid email address or leave it blank.');
+    if (d.candidates.some((x) => x.phone === phone && x.id !== candidateId)) fail(409, 'Another candidate is already registered with this phone number.');
+    if (name !== c!.name || phone !== c!.phone || email !== c!.email) {
+      audit(u.username, 'EditCandidate', 'Candidate', c!.id,
+        { name: c!.name, phone: `******${c!.phone.slice(-4)}`, email: c!.email },
+        { name, phone: `******${phone.slice(-4)}`, email });
+      Object.assign(c!, { name, phone, email });
+      save();
+    }
+    return { id: c!.id, name: c!.name, phone: c!.phone, email: c!.email ?? null };
+  },
+
   async getAttempt(id) {
     await delay();
     const u = requireRole('Admin', 'Interviewer');

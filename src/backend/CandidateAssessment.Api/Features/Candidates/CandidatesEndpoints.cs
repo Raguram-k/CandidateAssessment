@@ -1,4 +1,5 @@
 using CandidateAssessment.Api.Common;
+using CandidateAssessment.Api.Features.Attempts;
 using CandidateAssessment.Api.Features.Proctoring;
 using CandidateAssessment.Api.Features.TestEngine;
 using CandidateAssessment.Domain;
@@ -45,6 +46,7 @@ public static class CandidatesEndpoints
         staff.MapGet("/candidates", async ([AsParameters] CandidateFilters f, AppDbContext db, IOptions<AssessmentOptions> o, CancellationToken ct) =>
             await SearchAsync(db, f, o.Value.TabSwitchFlagThreshold, ct)).RequireAuthorization(Common.Auth.AdminOrInterviewerPolicy);
         staff.MapPost("/candidates", RegisterAsync).RequireAuthorization(Common.Auth.AdminPolicy);
+        staff.MapPut("/candidates/{id:long}", UpdateAsync).RequireAuthorization(Common.Auth.AdminPolicy);
 
         staff.MapGet("/languages", async (AppDbContext db, CancellationToken ct) =>
             await db.Languages.AsNoTracking().OrderBy(l => l.Id).Select(l => new LanguageDto(l.Code, l.Name)).ToListAsync(ct))
@@ -112,14 +114,7 @@ public static class CandidatesEndpoints
     {
         var staffId = http.RequireStaffId();
         var now = clock.GetUtcNow().UtcDateTime;
-        var name = body.Name?.Trim() ?? "";
-        var phone = PhoneNumber.Normalize(body.Phone);
-        var email = string.IsNullOrWhiteSpace(body.Email) ? null : body.Email.Trim();
-
-        if (name.Length is 0 or > 100) throw ApiException.BadRequest("Enter the candidate’s name (up to 100 characters).");
-        if (!PhoneNumber.IsValid(phone)) throw ApiException.BadRequest("Phone number must be 10 digits and start with 6, 7, 8 or 9.");
-        if (email is not null && (email.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(email, out _)))
-            throw ApiException.BadRequest("Enter a valid email address or leave it blank.");
+        var (name, phone, email) = ValidDetails(body);
         if (await db.Candidates.AnyAsync(c => c.Phone == phone, ct))
             throw ApiException.Conflict("A candidate with this phone number is already registered.");
 
@@ -142,6 +137,44 @@ public static class CandidatesEndpoints
         await tx.CommitAsync(ct);
 
         return new IssuedCodeDto(candidate.Id, attempt.Id, code, attempt.CodeExpiresAt);
+    }
+
+    /// <summary>
+    /// Corrects a candidate's name, phone or email (Admin). The phone is what the candidate signs in with, so a new
+    /// number takes effect at their next sign-in; their access code stays the same. Audited with before and after.
+    /// </summary>
+    private static async Task<CandidateInfo> UpdateAsync(long id, RegisterCandidate body, AppDbContext db, IAuditTrail audit,
+        CancellationToken ct)
+    {
+        var c = await db.Candidates.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw ApiException.NotFound("Candidate not found.");
+        var (name, phone, email) = ValidDetails(body);
+        if (phone != c.Phone && await db.Candidates.AnyAsync(x => x.Phone == phone && x.Id != id, ct))
+            throw ApiException.Conflict("Another candidate is already registered with this phone number.");
+
+        if (name != c.Name || phone != c.Phone || email != c.Email)
+        {
+            audit.Record("EditCandidate", "Candidate", c.Id,
+                new { c.Name, Phone = Mask(c.Phone), c.Email },
+                new { Name = name, Phone = Mask(phone), Email = email });
+            c.Name = name;
+            c.Phone = phone;
+            c.Email = email;
+            await db.SaveChangesAsync(ct);
+        }
+        return new CandidateInfo(c.Id, c.Name, c.Phone, c.Email);
+    }
+
+    /// <summary>The same rules for registering and editing: name 1-100 characters, a valid Indian mobile, optional email.</summary>
+    private static (string Name, string Phone, string? Email) ValidDetails(RegisterCandidate body)
+    {
+        var name = body.Name?.Trim() ?? "";
+        var phone = PhoneNumber.Normalize(body.Phone);
+        var email = string.IsNullOrWhiteSpace(body.Email) ? null : body.Email.Trim();
+        if (name.Length is 0 or > 100) throw ApiException.BadRequest("Enter the candidate’s name (up to 100 characters).");
+        if (!PhoneNumber.IsValid(phone)) throw ApiException.BadRequest("Phone number must be 10 digits and start with 6, 7, 8 or 9.");
+        if (email is not null && (email.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(email, out _)))
+            throw ApiException.BadRequest("Enter a valid email address or leave it blank.");
+        return (name, phone, email);
     }
 
     /// <summary>Phone numbers are personal data: the audit log keeps only the last four digits.</summary>
