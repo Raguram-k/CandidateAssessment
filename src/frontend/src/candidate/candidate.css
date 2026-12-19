@@ -108,3 +108,21 @@
   .runner-progress { grid-column: 1 / -1; grid-row: 2; }
   .question-card { padding: 20px; }
 }
+
+/* ---------- Glass finish ---------- */
+.cand-header, .runner-bar {
+  position: sticky; top: 0; z-index: 5;
+  border-bottom-color: var(--glass-edge);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+}
+.runner { background: transparent; }
+.info-tile, .section-card, .question-card {
+  border-color: var(--glass-edge); box-shadow: var(--shadow);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+}
+.option:hover { background: rgb(255 255 255 / 90%); }
+.option.selected { background: rgb(230 238 250 / 88%); }
+.section-card.is-done { background: var(--surface-2); box-shadow: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .cand-header, .runner-bar, .info-tile, .section-card, .question-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

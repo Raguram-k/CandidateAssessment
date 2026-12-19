@@ -3,14 +3,18 @@
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
 
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --border: #d9dde3;
-  --border-strong: #b8bfc9;
+  --bg: #eef2fb;
+  /* Glass finish: surfaces are translucent white over a soft gradient (see "Glass finish" below). */
+  --surface: rgb(255 255 255 / 72%);
+  --surface-solid: #ffffff;
+  --surface-2: rgb(236 240 248 / 72%);
+  --border: rgb(170 184 206 / 55%);
+  --border-strong: rgb(140 154 178 / 75%);
+  --glass-edge: rgb(255 255 255 / 75%);
+  --glass-blur: blur(18px) saturate(160%);
   --text: #1b2430;
-  --text-2: #4a5565;
-  --text-3: #6b7583; /* 4.6:1 on white */
+  --text-2: #445063;
+  --text-3: #5b6576; /* about 5.3:1 on the glass surfaces */
 
   --accent: #1f5fbf;
   --accent-hover: #194f9f;
@@ -29,8 +33,8 @@
 
   --radius: 8px;
   --radius-sm: 6px;
-  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
-  --shadow-lg: 0 12px 32px rgb(16 24 40 / 18%);
+  --shadow: 0 8px 28px rgb(31 50 90 / 10%), inset 0 1px 0 rgb(255 255 255 / 80%);
+  --shadow-lg: 0 18px 48px rgb(16 24 40 / 22%), inset 0 1px 0 rgb(255 255 255 / 80%);
   --focus: 0 0 0 3px rgb(31 95 191 / 35%);
 }
 
@@ -165,9 +169,46 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .kv dd { margin: 0; }
 .mock-banner { background: var(--warn-soft); color: #5e3d00; font-size: 0.8rem; text-align: center; padding: 4px 8px; border-bottom: 1px solid #f0d49a; }
 
+/* ---------- Glass finish ---------- */
+body {
+  background:
+    radial-gradient(circle at 10% 15%, rgb(110 150 255 / 35%), transparent 40%),
+    radial-gradient(circle at 90% 10%, rgb(170 130 255 / 28%), transparent 38%),
+    radial-gradient(circle at 80% 90%, rgb(80 200 215 / 28%), transparent 42%),
+    radial-gradient(circle at 15% 85%, rgb(255 170 200 / 22%), transparent 38%),
+    linear-gradient(160deg, #eef2fb 0%, #e8eefa 50%, #f1ecfb 100%);
+  background-attachment: fixed;
+}
+.card, .modal {
+  border-color: var(--glass-edge);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+}
+.modal { background: rgb(255 255 255 / 86%); border: 1px solid var(--glass-edge); }
+.modal-backdrop { background: rgb(16 24 40 / 30%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.btn:hover { background: rgb(255 255 255 / 92%); }
+.btn-primary { background: linear-gradient(180deg, #2c6fd8, #1f5fbf); box-shadow: 0 4px 14px rgb(31 95 191 / 30%), inset 0 1px 0 rgb(255 255 255 / 25%); }
+.btn-primary:hover { background: linear-gradient(180deg, #2462c6, #194f9f); }
+.btn-ghost:hover { background: rgb(255 255 255 / 55%); }
+.input:focus-visible { background: rgb(255 255 255 / 92%); }
+.table th { background: rgb(255 255 255 / 35%); }
+.table tbody tr:hover { background: rgb(255 255 255 / 50%); }
+.code-block { background: rgb(246 248 250 / 88%); }
+.skip-link { background: var(--surface-solid); }
+
+/* People who ask their system for less transparency, and browsers without blur, get solid panels. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --surface: #ffffff; --surface-2: #f0f2f5; }
+  .card, .modal { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --surface: rgb(255 255 255 / 94%); }
+}
+
 @media print {
   .no-print, .staff-sidebar, .staff-topbar, .mock-banner { display: none !important; }
+  :root { --surface: #fff; --surface-2: #f3f4f6; --border: #d9dde3; }
   body { background: #fff; }
+  .card { backdrop-filter: none; -webkit-backdrop-filter: none; border-color: #d9dde3; }
   .staff-main { padding: 0 !important; }
   .card { box-shadow: none; break-inside: avoid; }
 }

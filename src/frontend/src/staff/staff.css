@@ -144,3 +144,29 @@
 .print-only { display: none; }
 .staff-pw-link { color: #8f9bab; font-size: 0.75rem; }
 .staff-pw-link:hover { color: #fff; }
+
+/* ---------- Glass finish ---------- */
+.staff-sidebar {
+  background: linear-gradient(180deg, rgb(20 32 52 / 82%), rgb(28 42 70 / 78%));
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid rgb(255 255 255 / 10%);
+  box-shadow: 4px 0 24px rgb(16 24 40 / 12%);
+}
+.nav-item:hover { background: rgb(255 255 255 / 9%); }
+.nav-item.active { background: rgb(255 255 255 / 15%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%); }
+.staff-user { border-top-color: rgb(255 255 255 / 12%); }
+.staff-user .btn { background: transparent; border-color: rgb(255 255 255 / 25%); }
+.staff-user .btn:hover { background: rgb(255 255 255 / 12%); }
+.brand-mark { background: linear-gradient(135deg, #3b82f6, #7c5cf0); box-shadow: 0 4px 12px rgb(59 130 246 / 35%); }
+.staff-signin {
+  background:
+    radial-gradient(circle at 20% 20%, rgb(90 130 255 / 45%), transparent 45%),
+    radial-gradient(circle at 85% 75%, rgb(150 100 255 / 40%), transparent 45%),
+    linear-gradient(160deg, #121c2c 0%, #1f3352 100%);
+}
+.staff-signin .card { background: rgb(255 255 255 / 88%); }
+.count-tile, .code-display, .dropzone, .json-diff { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+@media (prefers-reduced-transparency: reduce) {
+  .staff-sidebar { background: #16202e; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .staff-signin .card { background: #fff; }
+}
