@@ -55,6 +55,7 @@ export interface StaffApi {
   changeOwnPassword(currentPassword: string, newPassword: string): Promise<void>;
   getProfile(): Promise<StaffProfile>;
   getCandidate(candidateId: number): Promise<StaffCandidateProfile>;
+  unlockCandidate(candidateId: number): Promise<void>;
   updateProfile(displayName: string): Promise<StaffProfile>;
 }
 

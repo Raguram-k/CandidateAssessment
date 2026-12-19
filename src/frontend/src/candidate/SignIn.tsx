@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { candidateApi, usingMocks } from '../api';
 import { errorMessage } from '../components/ui';
 import { CandidateShell, nextStep } from './CandidateApp';
@@ -51,6 +51,7 @@ export default function SignIn() {
           </form>
         </div>
         <p className="muted small center-text">Having trouble? Contact the recruitment team who invited you.</p>
+        <p className="small center-text staff-link">Recruitment team? <Link to="/staff/sign-in">Staff sign-in</Link></p>
         {usingMocks && (
           <div className="alert alert-info small">
             Sample sign-in: mobile <b className="mono">9000000001</b>, code <b className="mono">DEMO2345</b>.

@@ -150,3 +150,7 @@
 .cp-sections li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .cp-sections li:last-child { border-bottom: 0; }
 .cand-header .btn + .btn { margin-left: -4px; }
+
+/* Link to the staff portal under the candidate sign-in */
+.staff-link { margin-top: -8px; color: var(--text-3); }
+.staff-link a { font-weight: 600; }

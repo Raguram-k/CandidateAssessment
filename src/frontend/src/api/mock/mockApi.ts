@@ -8,7 +8,7 @@ import {
 } from '../types';
 import {
   SECTION_NAMES, SECTION_ORDER, accessCode, assignSection, audit, closeSection, getDb, hoursFromNow, newId, save,
-  type DbAttempt, type DbAttemptSection,
+  type DbAttempt, type DbAttemptSection, type SignInFailures,
 } from './db';
 
 const delay = (ms = 180 + Math.random() * 200) => new Promise((r) => setTimeout(r, ms));
@@ -64,7 +64,11 @@ const langName = (code?: string) => getDb().languages.find((l) => l.code === cod
 // ---------------------------------------------------------------- candidate
 
 const CAND_KEY = 'ca.mock.candidate';
-const failures = new Map<string, { count: number; until?: number }>();
+const failures = {
+  get: (phone: string): SignInFailures | undefined => getDb().signInFailures?.[phone],
+  set(phone: string, value: SignInFailures) { (getDb().signInFailures ??= {})[phone] = value; save(); },
+  delete(phone: string) { delete getDb().signInFailures?.[phone]; save(); },
+};
 
 function candidateAttempt(): DbAttempt {
   const id = Number(sessionStorage.getItem(CAND_KEY));
@@ -345,7 +349,11 @@ export const mockStaffApi: StaffApi = {
     return {
       id: c!.id, name: c!.name, phone: c!.phone, email: c!.email ?? null, registeredAt: c!.createdAt,
       registeredBy: d.staff.find((s) => s.username === c!.createdBy)?.displayName ?? c!.createdBy,
-      isLocked: (failures.get(c!.phone)?.until ?? 0) > Date.now(),
+      ...(() => {
+        const f = failures.get(c!.phone);
+        const locked = (f?.until ?? 0) > Date.now();
+        return { isLocked: locked, lockedUntil: locked ? new Date(f!.until!).toISOString() : null, failedSignIns: locked ? 0 : f?.count ?? 0 };
+      })(),
       attempts: search({}).filter((r) => r.candidateId === candidateId).sort((x, y) => y.attemptNo - x.attemptNo),
     };
   },
@@ -372,6 +380,17 @@ export const mockStaffApi: StaffApi = {
     audit(u.username, 'Register', 'Candidate', cand.id, undefined, { name, phone: `******${phone.slice(-4)}`, email: cand.email });
     save();
     return code;
+  },
+
+  async unlockCandidate(candidateId) {
+    await delay();
+    const u = requireRole('Admin');
+    const c = getDb().candidates.find((x) => x.id === candidateId);
+    if (!c) fail(404, 'Candidate not found.');
+    const f = failures.get(c!.phone);
+    if (!f) return;
+    audit(u.username, 'UnlockCandidateSignIn', 'Candidate', c!.id, { failedCount: f.count, lockedUntil: f.until ? new Date(f.until).toISOString() : null }, { failedCount: 0, lockedUntil: null });
+    failures.delete(c!.phone);
   },
 
   async updateCandidate(candidateId, input) {

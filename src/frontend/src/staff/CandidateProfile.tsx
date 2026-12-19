@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { CandidateRow, SectionCode } from '../api/types';
-import { ErrorAlert, FlagBadge, Loading, OutcomeBadge, PageHeader, StatusBadge, fmtDate, fmtDateTime, useLoad } from '../components/ui';
+import { ErrorAlert, FlagBadge, Loading, Modal, OutcomeBadge, PageHeader, StatusBadge, errorMessage, fmtDate, fmtDateTime, fmtTime, useLoad } from '../components/ui';
 import { ScoreCell } from './shared';
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
@@ -19,6 +19,7 @@ export default function CandidateProfilePage() {
   const navigate = useNavigate();
   const isAdmin = hasRole(useStaff(), 'Admin');
   const [editing, setEditing] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const { data: c, error, reload } = useLoad(() => staffApi.getCandidate(Number(candidateId)), [candidateId]);
 
   if (error) return <ErrorAlert message={error} onRetry={reload} />;
@@ -61,7 +62,21 @@ export default function CandidateProfilePage() {
             <dt>Email</dt><dd>{c.email ?? <span className="muted">—</span>}</dd>
             <dt>Registered</dt><dd>{fmtDateTime(c.registeredAt)}</dd>
             <dt>Registered by</dt><dd>{c.registeredBy}</dd>
-            <dt>Sign-in</dt><dd>{c.isLocked ? <span className="badge badge-warn">Locked: too many wrong codes</span> : <span className="badge badge-ok">OK</span>}</dd>
+            <dt>Sign-in</dt>
+            <dd>
+              {c.isLocked ? (
+                <div className="cprof-lock">
+                  <span className="badge badge-warn">Locked until {fmtTime(c.lockedUntil ?? undefined)}</span>
+                  <span className="small muted">Too many wrong access codes.</span>
+                  {isAdmin && <button className="btn btn-sm" onClick={() => setUnlocking(true)}>Unlock sign-in</button>}
+                </div>
+              ) : (
+                <>
+                  <span className="badge badge-ok">OK</span>
+                  {c.failedSignIns > 0 && <span className="small muted"> · {c.failedSignIns} wrong code{c.failedSignIns === 1 ? '' : 's'} so far</span>}
+                </>
+              )}
+            </dd>
           </dl>
         </section>
 
@@ -104,6 +119,44 @@ export default function CandidateProfilePage() {
         </section>
       </div>
       {editing && <EditCandidateDialog candidate={c} onClose={() => setEditing(false)} onSaved={reload} />}
+      {unlocking && <UnlockDialog candidateId={c.id} name={c.name} lockedUntil={c.lockedUntil} onClose={() => setUnlocking(false)} onDone={reload} />}
     </>
+  );
+}
+
+/** FR-4: five wrong codes lock sign-in for 15 minutes. An admin can lift it early once they know who they're helping. */
+function UnlockDialog({ candidateId, name, lockedUntil, onClose, onDone }: {
+  candidateId: number; name: string; lockedUntil: string | null; onClose: () => void; onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function unlock() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await staffApi.unlockCandidate(candidateId);
+      onDone();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Unlock sign-in" onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={unlock} disabled={busy}>{busy ? 'Unlocking…' : 'Unlock sign-in'}</button>
+      </>}>
+      <ErrorAlert message={error} />
+      <p>
+        <b>{name}</b> entered a wrong access code too many times, so sign-in is locked
+        {lockedUntil ? <> until <b>{fmtTime(lockedUntil)}</b></> : null}.
+      </p>
+      <p>Unlock only if you have checked you are speaking to the candidate. They can then sign in straight away with their current access code.</p>
+      <p className="small muted">If they have lost the code, issue a new one from their latest attempt instead. The unlock is recorded in the audit log.</p>
+    </Modal>
   );
 }

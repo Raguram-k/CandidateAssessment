@@ -70,7 +70,7 @@ export interface StaffProfile {
 /** Staff view of one candidate and all their attempts (each attempt is a candidate-list row). */
 export interface StaffCandidateProfile {
   id: number; name: string; phone: string; email: string | null; registeredAt: string; registeredBy: string;
-  isLocked: boolean; attempts: CandidateRow[];
+  isLocked: boolean; lockedUntil: string | null; failedSignIns: number; attempts: CandidateRow[];
 }
 
 export interface StaffAccount { id: number; username: string; displayName: string; roles: StaffRole[]; isActive: boolean; createdAt: string; isLocked: boolean }
