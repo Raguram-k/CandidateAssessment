@@ -10,6 +10,11 @@ public class StaffUser : Entity
     public bool IsActive { get; set; } = true;
     public SignInLockout Lockout { get; set; } = new();
     public List<StaffUserRole> Roles { get; set; } = [];
+    /// <summary>The current sign-in, and the one before it (shown on the profile so people can spot use they don't recognise).</summary>
+    public DateTime? LastSignInAt { get; set; }
+    public DateTime? PreviousSignInAt { get; set; }
+    /// <summary>Last time the password was set, by its owner or by a super admin. Null: unchanged since the account was created.</summary>
+    public DateTime? PasswordChangedAt { get; set; }
 
     public bool HasRole(StaffRole role) => Roles.Any(r => r.Role == role);
 }

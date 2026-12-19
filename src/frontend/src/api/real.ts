@@ -70,4 +70,6 @@ export const realStaffApi: StaffApi = {
   updateStaff: (id, input) => api(`/staff/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   resetStaffPassword: (id, newPassword, confirmPassword) => api(`/staff/users/${id}/password`, json({ newPassword, confirmPassword })),
   changeOwnPassword: (currentPassword, newPassword) => api('/staff/session/password', json({ currentPassword, newPassword })),
+  getProfile: () => api('/staff/profile'),
+  updateProfile: (displayName) => api('/staff/profile', { method: 'PUT', body: JSON.stringify({ displayName }) }),
 };

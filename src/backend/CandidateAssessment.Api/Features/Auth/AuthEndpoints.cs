@@ -68,6 +68,8 @@ public static class AuthEndpoints
         }
 
         user.Lockout.Reset();
+        user.PreviousSignInAt = user.LastSignInAt;
+        user.LastSignInAt = now;
         await db.SaveChangesAsync(ct);
         var roles = user.Roles.Select(r => r.Role).ToList();
         await http.SignInStaffAsync(Common.Auth.StaffPrincipal(user.Id, user.Username, user.DisplayName, roles));

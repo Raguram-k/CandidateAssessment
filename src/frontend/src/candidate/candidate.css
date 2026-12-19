@@ -126,3 +126,13 @@
 @media (prefers-reduced-transparency: reduce) {
   .cand-header, .runner-bar, .info-tile, .section-card, .question-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* ---------- Dark theme ---------- */
+.cand-header .theme-toggle { margin-left: 0; }
+@media screen {
+  [data-theme="dark"] .option:hover { background: rgb(255 255 255 / 7%); }
+  [data-theme="dark"] .option.selected { background: rgb(130 173 255 / 16%); }
+  [data-theme="dark"] .option.selected .option-letter { background: #2f6bd6; border-color: #2f6bd6; }
+  [data-theme="dark"] .runner-alert.warn { border-color: rgb(244 201 119 / 30%); color: #f8dca6; }
+  [data-theme="dark"] .runner-alert.info { border-color: rgb(170 180 255 / 30%); color: #ccd2ff; }
+}

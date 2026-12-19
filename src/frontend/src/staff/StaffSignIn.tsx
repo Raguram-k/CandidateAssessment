@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { staffApi, usingMocks } from '../api';
 import { MockBanner, errorMessage } from '../components/ui';
+import { ThemeToggle } from '../components/theme';
 import { useSession } from './StaffApp';
 
 export default function StaffSignIn() {
@@ -26,6 +27,7 @@ export default function StaffSignIn() {
   return (
     <div className="staff-signin">
       <MockBanner />
+      <ThemeToggle className="on-dark signin-theme" />
       <div className="center-page">
         <div className="signin-card card card-pad">
           <div className="staff-brand dark"><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span></div>

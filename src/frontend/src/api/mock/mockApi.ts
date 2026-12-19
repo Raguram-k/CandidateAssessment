@@ -305,6 +305,9 @@ export const mockStaffApi: StaffApi = {
     const u = getDb().staff.find((s) => s.username === username.trim().toLowerCase());
     if (!u || !password) fail(401, 'The username or password is not correct.');
     sessionStorage.setItem(STAFF_KEY, u!.username);
+    u!.previousSignInAt = u!.lastSignInAt;
+    u!.lastSignInAt = new Date().toISOString();
+    save();
     return { username: u!.username, displayName: u!.displayName, roles: u!.roles };
   },
   async me() {
@@ -679,5 +682,34 @@ export const mockStaffApi: StaffApi = {
     currentStaff();
     if (!currentPassword) fail(403, 'Your current password is not correct.');
     if (newPassword.length < 12) fail(400, 'The password must be at least 12 characters.');
+    const u = currentStaff();
+    u.passwordChangedAt = new Date().toISOString();
+    audit(u.username, 'ChangeOwnPassword', 'StaffUser', u.username);
+    save();
+  },
+
+  async getProfile() {
+    await delay();
+    const u = currentStaff();
+    return {
+      username: u.username, displayName: u.displayName, roles: u.roles,
+      createdAt: new Date(Date.now() - 30 * 864e5).toISOString(),
+      lastSignInAt: u.lastSignInAt ?? null, previousSignInAt: u.previousSignInAt ?? null, passwordChangedAt: u.passwordChangedAt ?? null,
+      recentActivity: getDb().audit.filter((a) => a.actor === u.username).slice(0, 10)
+        .map((a) => ({ action: a.action, entityName: a.entity, entityId: a.entityId, at: a.at })),
+    };
+  },
+
+  async updateProfile(displayName) {
+    await delay();
+    const u = currentStaff();
+    const name = displayName.trim();
+    if (!name || name.length > 100) fail(400, 'Enter a display name of up to 100 characters.');
+    if (name !== u.displayName) {
+      audit(u.username, 'UpdateOwnProfile', 'StaffUser', u.username, { displayName: u.displayName }, { displayName: name });
+      u.displayName = name;
+      save();
+    }
+    return mockStaffApi.getProfile();
   },
 };

@@ -107,13 +107,14 @@ public static partial class StaffUsersEndpoints
 
     /// <summary>Sets a new password for someone who has forgotten theirs. It also clears a sign-in lock.</summary>
     private static async Task<IResult> ResetAsync(long id, ResetPassword body, HttpContext http, AppDbContext db, ISecretHasher hasher,
-        IAuditTrail audit, CancellationToken ct)
+        IAuditTrail audit, TimeProvider clock, CancellationToken ct)
     {
         var me = http.RequireStaffId();
         await AttemptsEndpoints.RequirePasswordAsync(db, hasher, me, body.ConfirmPassword, ct);
         var user = await db.StaffUsers.FirstOrDefaultAsync(u => u.Id == id, ct) ?? throw ApiException.NotFound("Account not found.");
         RequireStrongPassword(body.NewPassword, user.Username);
         user.PasswordHash = hasher.Hash(body.NewPassword!);
+        user.PasswordChangedAt = clock.GetUtcNow().UtcDateTime;
         user.Lockout.Reset();
         audit.Record("ResetPassword", "StaffUser", user.Id); // never the password itself
         await db.SaveChangesAsync(ct);
@@ -121,7 +122,7 @@ public static partial class StaffUsersEndpoints
     }
 
     private static async Task<IResult> ChangeOwnAsync(ChangeOwnPassword body, HttpContext http, AppDbContext db, ISecretHasher hasher,
-        IAuditTrail audit, CancellationToken ct)
+        IAuditTrail audit, TimeProvider clock, CancellationToken ct)
     {
         var me = http.RequireStaffId();
         var user = await db.StaffUsers.FirstAsync(u => u.Id == me, ct);
@@ -130,12 +131,13 @@ public static partial class StaffUsersEndpoints
         RequireStrongPassword(body.NewPassword, user.Username);
         if (body.NewPassword == body.CurrentPassword) throw ApiException.BadRequest("Choose a password you haven’t used here before.");
         user.PasswordHash = hasher.Hash(body.NewPassword!);
+        user.PasswordChangedAt = clock.GetUtcNow().UtcDateTime;
         audit.Record("ChangeOwnPassword", "StaffUser", user.Id);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
 
-    private static string RequireDisplayName(string? name)
+    internal static string RequireDisplayName(string? name)
     {
         var n = name?.Trim() ?? "";
         if (n.Length is 0 or > 100) throw ApiException.BadRequest("Enter a display name of up to 100 characters.");

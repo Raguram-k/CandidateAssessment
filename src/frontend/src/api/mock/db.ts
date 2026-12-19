@@ -25,7 +25,10 @@ export interface DbAttempt {
   feedback: DbFeedback[]; statusChanges: DbStatusChange[];
 }
 export interface DbCandidate { id: number; name: string; phone: string; email?: string; createdAt: string; createdBy: string }
-export interface DbStaff { username: string; displayName: string; roles: StaffRole[]; isActive?: boolean }
+export interface DbStaff {
+  username: string; displayName: string; roles: StaffRole[]; isActive?: boolean;
+  lastSignInAt?: string; previousSignInAt?: string; passwordChangedAt?: string;
+}
 
 export interface Db {
   version: number;

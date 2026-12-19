@@ -60,6 +60,13 @@ export interface ProctorEvent { type: ProctorEventType; occurredAt: string; deta
 
 export interface StaffUser { username: string; displayName: string; roles: StaffRole[] }
 
+export interface ProfileActivity { action: string; entityName: string; entityId: string | null; at: string }
+export interface StaffProfile {
+  username: string; displayName: string; roles: StaffRole[]; createdAt: string;
+  lastSignInAt: string | null; previousSignInAt: string | null; passwordChangedAt: string | null;
+  recentActivity: ProfileActivity[];
+}
+
 export interface StaffAccount { id: number; username: string; displayName: string; roles: StaffRole[]; isActive: boolean; createdAt: string; isLocked: boolean }
 export interface CreateStaffInput { username: string; displayName: string; password: string; roles: StaffRole[]; confirmPassword: string }
 export interface UpdateStaffInput { displayName: string; roles: StaffRole[]; isActive: boolean; confirmPassword: string }
