@@ -9,6 +9,7 @@ TestResults/
 # Node
 node_modules/
 dist/
+*.tsbuildinfo
 *.local
 
 # Secrets and local settings

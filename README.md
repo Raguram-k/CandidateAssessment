@@ -61,6 +61,28 @@ signed in as staff can change their own password from the sidebar.
 Candidate report: "Candidate report" on an attempt (Admin) downloads a one-page PDF
 (`GET /staff/attempts/{id}/report.pdf`). Times are shown in `Reports:TimeZone` (default `Asia/Kolkata`).
 
+## Sharing a test link from VS Code
+
+Testers can use the app running on this PC through a VS Code forwarded port (a dev tunnel). Only the frontend
+port is shared: it passes `/api` calls to the API, so the API and the database stay private.
+
+1. Start the API: `dotnet run --project src/backend/CandidateAssessment.Api --urls "https://localhost:7180"`.
+2. In `src/frontend`, run `npm run share`. It builds the app and serves it on http://localhost:4173.
+3. In VS Code, open the **Ports** panel, choose **Forward a Port** and enter `4173`. Sign in with GitHub or
+   Microsoft if asked.
+4. Right-click the port, choose **Port Visibility → Public**, then copy the **Forwarded Address**. Testers open
+   `<address>/candidate` and `<address>/staff`.
+
+Without VS Code, use cloudflared instead (open source, no account needed):
+`cloudflared tunnel --no-autoupdate --url http://localhost:4173`. Install it with
+`winget install --id Cloudflare.cloudflared`. The `https://….trycloudflare.com` address it prints is new each
+time it starts. Press Ctrl+C to stop sharing.
+
+Anyone with a Public link can reach the app, and it uses the real database. Share it only with testers, give
+them their own test accounts, and stop forwarding the port after testing. The link only works while this PC,
+VS Code, the API and `npm run share` are running. `vite.config.ts` allows `*.devtunnels.ms` and `*.trycloudflare.com` host names. Add
+others there if you use a different tunnel.
+
 ## Licences
 
 Every library is open source under MIT, Apache-2.0, ISC or BSD. PDFsharp-MigraDoc is pinned to `6.2.4`, the
