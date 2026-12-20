@@ -55,23 +55,35 @@ export default function SectionChoice() {
           {attempt.sections.map((s) => <span key={s.code} className={s.state === 'Completed' ? 'on' : ''} />)}
         </div>
 
+        {attempt.sections.some((s) => s.state === 'NotStarted' && !s.available) && (
+          <div className="alert alert-warn" role="status">
+            {attempt.sections.every((s) => s.state !== 'NotStarted' || !s.available)
+              ? 'The test isn’t ready yet, so you can’t start a section. Please try again later or contact the recruitment team. Your access code stays valid.'
+              : 'Some sections aren’t ready yet. You can start the others now and come back for the rest later.'}
+          </div>
+        )}
+
         <div className="section-grid">
           {attempt.sections.map((s) => {
             const completed = s.state === 'Completed';
+            const unavailable = s.state === 'NotStarted' && !s.available;
             return (
               <div key={s.code} className={`section-card${completed ? ' is-done' : ''}`}>
                 <div className="row">
                   <h2>{s.name}</h2>
                   <span className="spacer" />
                   {completed && <span className="badge badge-ok">Done</span>}
+                  {unavailable && <span className="badge">Not available yet</span>}
                 </div>
                 <p className="muted">{DESCRIPTIONS[s.code]}</p>
                 <p className="small muted">{attempt.timeLimitMinutes} minutes{s.languageName ? ` · ${s.languageName}` : ''}</p>
-                {!completed && (
+                {!completed && (unavailable ? (
+                  <button className="btn btn-block" disabled>Not available yet</button>
+                ) : (
                   <button className="btn btn-primary btn-block" onClick={() => { setConfirm(s.code); setStartError(undefined); }}>
                     Start {s.name}
                   </button>
-                )}
+                ))}
               </div>
             );
           })}

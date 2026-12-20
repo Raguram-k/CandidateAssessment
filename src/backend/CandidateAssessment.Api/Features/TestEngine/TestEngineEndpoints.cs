@@ -12,7 +12,10 @@ using Microsoft.Extensions.Options;
 namespace CandidateAssessment.Api.Features.TestEngine;
 
 public record LanguageDto(string Code, string Name);
-public record CandidateSectionDto(string Code, string Name, string State, long? AttemptSectionId, string? LanguageName);
+/// <param name="Available">False when no active set with enough questions exists, so the section can't be started yet.</param>
+public record CandidateSectionDto(string Code, string Name, string State, long? AttemptSectionId, string? LanguageName, bool Available);
+public record SectionReadinessDto(string Code, string Name, bool Ready, IReadOnlyList<string> Languages);
+public record ReadinessDto(int MinQuestionsPerSet, bool AllReady, IReadOnlyList<SectionReadinessDto> Sections);
 public record CandidateAttemptDto(string CandidateName, bool InstructionsAccepted, int TimeLimitMinutes, int QuestionsPerSection,
     bool AllowSkipping, IReadOnlyList<CandidateSectionDto> Sections, IReadOnlyList<LanguageDto> Languages);
 public record StartSection(string? Section, string? Language);
@@ -72,9 +75,8 @@ public static class TestEngineEndpoints
         var sections = await db.Sections.AsNoTracking().OrderBy(s => s.Id).ToListAsync(ct);
         var mine = await db.AttemptSections.AsNoTracking().Where(s => s.AttemptId == attempt.Id).ToListAsync(ct);
         var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Id).ToListAsync(ct);
-        var techId = sections.First(s => s.RequiresLanguage).Id;
-        var assignableLanguageIds = await AssignableSets(db, o.MinQuestionsPerSet)
-            .Where(s => s.SectionId == techId && s.LanguageId != null).Select(s => s.LanguageId!.Value).Distinct().ToListAsync(ct);
+        var ready = await ReadinessAsync(db, o.MinQuestionsPerSet, ct);
+        var assignableLanguageIds = ready.TechLanguageIds;
 
         return new CandidateAttemptDto(
             name,
@@ -86,9 +88,35 @@ public static class TestEngineEndpoints
             {
                 var a = mine.FirstOrDefault(x => x.SectionId == s.Id);
                 var state = a is null ? "NotStarted" : a.Status == AttemptSectionStatus.Closed ? "Completed" : "InProgress";
-                return new CandidateSectionDto(s.Code, s.Name, state, a?.Id, languages.FirstOrDefault(l => l.Id == a?.LanguageId)?.Name);
+                return new CandidateSectionDto(s.Code, s.Name, state, a?.Id, languages.FirstOrDefault(l => l.Id == a?.LanguageId)?.Name,
+                    ready.SectionIds.Contains(s.Id));
             }).ToList(),
             languages.Where(l => assignableLanguageIds.Contains(l.Id)).Select(l => new LanguageDto(l.Code, l.Name)).ToList());
+    }
+
+    /// <summary>
+    /// Which sections can be started right now: those with an active set holding enough questions. Technical also
+    /// needs a language, so it is ready only when at least one language has such a set.
+    /// </summary>
+    internal static async Task<(HashSet<long> SectionIds, List<long> TechLanguageIds)> ReadinessAsync(AppDbContext db, int minQuestions,
+        CancellationToken ct)
+    {
+        var techIds = await db.Sections.Where(s => s.RequiresLanguage).Select(s => s.Id).ToListAsync(ct);
+        var sets = await AssignableSets(db, minQuestions).Select(s => new { s.SectionId, s.LanguageId }).Distinct().ToListAsync(ct);
+        var ready = sets.Where(s => !techIds.Contains(s.SectionId) || s.LanguageId != null).Select(s => s.SectionId).ToHashSet();
+        var techLanguages = sets.Where(s => techIds.Contains(s.SectionId) && s.LanguageId != null).Select(s => s.LanguageId!.Value).Distinct().ToList();
+        return (ready, techLanguages);
+    }
+
+    /// <summary>Staff: whether candidates can take every section, so an empty question bank is spotted before anyone is invited.</summary>
+    internal static async Task<ReadinessDto> StaffReadinessAsync(AppDbContext db, IOptions<AssessmentOptions> options, CancellationToken ct)
+    {
+        var min = options.Value.MinQuestionsPerSet;
+        var (ready, techLanguageIds) = await ReadinessAsync(db, min, ct);
+        var sections = await db.Sections.AsNoTracking().OrderBy(s => s.Id).ToListAsync(ct);
+        var languages = await db.Languages.AsNoTracking().Where(l => techLanguageIds.Contains(l.Id)).OrderBy(l => l.Id).Select(l => l.Name).ToListAsync(ct);
+        var dto = sections.Select(s => new SectionReadinessDto(s.Code, s.Name, ready.Contains(s.Id), s.RequiresLanguage ? languages : [])).ToList();
+        return new ReadinessDto(min, dto.All(s => s.Ready), dto);
     }
 
     private static async Task<IResult> AcceptInstructionsAsync(HttpContext http, AppDbContext db, TimeProvider clock, CancellationToken ct)

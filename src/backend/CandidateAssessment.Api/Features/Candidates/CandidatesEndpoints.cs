@@ -51,6 +51,7 @@ public static class CandidatesEndpoints
         staff.MapGet("/languages", async (AppDbContext db, CancellationToken ct) =>
             await db.Languages.AsNoTracking().OrderBy(l => l.Id).Select(l => new LanguageDto(l.Code, l.Name)).ToListAsync(ct))
             .RequireAuthorization(Common.Auth.StaffPolicy);
+        staff.MapGet("/readiness", TestEngineEndpoints.StaffReadinessAsync).RequireAuthorization(Common.Auth.StaffPolicy);
         staff.MapGet("/settings", (IOptions<AssessmentOptions> options) =>
         {
             var o = options.Value;

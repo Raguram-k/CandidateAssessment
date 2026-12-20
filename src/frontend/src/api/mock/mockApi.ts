@@ -85,6 +85,16 @@ function ownSection(id: number): DbAttemptSection {
   return s!;
 }
 
+/** Which sections can be started: an active set with enough questions (Technical also needs a language). */
+function readiness() {
+  const d = getDb();
+  const usable = (s: { id: number; status: string }) =>
+    s.status === 'Active' && d.questions.filter((q) => q.setId === s.id).length >= d.settings.minQuestionsPerSet;
+  const languages = d.languages.filter((l) => d.sets.some((s) => s.section === 'TECH' && s.language === l.code && usable(s)));
+  const ready = new Set<SectionCode>(SECTION_ORDER.filter((c) => (c === 'TECH' ? languages.length > 0 : d.sets.some((s) => s.section === c && usable(s)))));
+  return { ready, languages };
+}
+
 export const mockCandidateApi: CandidateApi = {
   async signIn(phone, code) {
     await delay();
@@ -143,8 +153,7 @@ export const mockCandidateApi: CandidateApi = {
     const d = getDb();
     const a = candidateAttempt();
     const cand = d.candidates.find((c) => c.id === a.candidateId)!;
-    const assignableLanguages = d.languages.filter((l) => d.sets.some((s) => s.section === 'TECH' && s.language === l.code && s.status === 'Active'
-      && d.questions.filter((q) => q.setId === s.id).length >= d.settings.minQuestionsPerSet));
+    const { ready, languages: assignableLanguages } = readiness();
     save();
     return {
       candidateName: cand.name,
@@ -160,6 +169,7 @@ export const mockCandidateApi: CandidateApi = {
           state: !s ? 'NotStarted' : s.status === 'Closed' ? 'Completed' : 'InProgress',
           attemptSectionId: s?.id,
           languageName: langName(s?.language),
+          available: ready.has(code),
         };
       }),
     };
@@ -756,6 +766,14 @@ export const mockStaffApi: StaffApi = {
     u.passwordChangedAt = new Date().toISOString();
     audit(u.username, 'ChangeOwnPassword', 'StaffUser', u.username);
     save();
+  },
+
+  async getReadiness() {
+    await delay(100);
+    currentStaff();
+    const { ready, languages } = readiness();
+    const sections = SECTION_ORDER.map((code) => ({ code, name: SECTION_NAMES[code], ready: ready.has(code), languages: code === 'TECH' ? languages.map((l) => l.name) : [] }));
+    return { minQuestionsPerSet: getDb().settings.minQuestionsPerSet, allReady: sections.every((s) => s.ready), sections };
   },
 
   async getProfile() {

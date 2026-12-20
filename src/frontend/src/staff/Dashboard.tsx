@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { staffApi } from '../api';
 import { ErrorAlert, Loading, PageHeader, StatusBadge, fmtDate, useLoad } from '../components/ui';
+import { ReadinessWarning } from './ReadinessWarning';
 import type { AttemptStatus } from '../api/types';
 
 /** FR-36: candidates per week, average score per section and set, pass-through by round. */
@@ -18,6 +19,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" subtitle="How candidates are moving through the assessment." />
+      <ReadinessWarning />
       <div className="stack">
         <div className="grid-4">
           <Stat label="Attempts" value={total} sub="all time" />

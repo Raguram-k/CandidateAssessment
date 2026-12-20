@@ -6,6 +6,7 @@ import {
   ErrorAlert, FlagBadge, IssuedCodePanel, Loading, Modal, PageHeader, StatusBadge, errorMessage, fmtDate, maskPhone, useLoad,
 } from '../components/ui';
 import { FilterBar, ScoreCell } from './shared';
+import { ReadinessWarning } from './ReadinessWarning';
 import { hasRole, useStaff } from './StaffApp';
 
 export default function Candidates() {
@@ -24,6 +25,7 @@ export default function Candidates() {
         subtitle="One row per attempt. Open a row to see answers, proctoring and feedback."
         actions={canRegister && <button className="btn btn-primary" onClick={() => setRegistering(true)}>+ Register candidate</button>}
       />
+      <ReadinessWarning />
       <div className="card">
         <FilterBar value={filters} onChange={onFilters} />
         <ErrorAlert message={error} onRetry={reload} />

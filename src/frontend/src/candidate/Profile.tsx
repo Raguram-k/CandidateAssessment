@@ -62,7 +62,9 @@ export default function CandidateProfile() {
                 {p.sections.map((s) => (
                   <li key={s.code}>
                     <span><b>{s.name}</b>{s.languageName && <span className="muted"> · {s.languageName}</span>}</span>
-                    <span className={STATE[s.state][0]}>{STATE[s.state][1]}</span>
+                    {s.state === 'NotStarted' && !s.available
+                      ? <span className="badge">Not available yet</span>
+                      : <span className={STATE[s.state][0]}>{STATE[s.state][1]}</span>}
                   </li>
                 ))}
               </ul>

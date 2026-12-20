@@ -24,6 +24,15 @@ export interface CandidateSectionState {
   state: 'NotStarted' | 'InProgress' | 'Completed';
   attemptSectionId?: number;
   languageName?: string;
+  /** False when no question set is ready for this section, so it can't be started yet. */
+  available: boolean;
+}
+
+/** Staff: can candidates take every section right now? */
+export interface Readiness {
+  minQuestionsPerSet: number;
+  allReady: boolean;
+  sections: { code: SectionCode; name: string; ready: boolean; languages: string[] }[];
 }
 
 /** GET /candidate/attempt */
