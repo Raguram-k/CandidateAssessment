@@ -16,6 +16,9 @@ const EVENT_LABEL: Record<ProctorEventType, string> = {
   BackNavigation: 'Tried to go back', CopyPaste: 'Copy/paste tried', FullScreenExit: 'Left full screen',
 };
 const COUNTED: ProctorEventType[] = ['TabHidden', 'BackNavigation', 'CopyPaste', 'FullScreenExit', 'WindowResized'];
+const COUNT_SHORT: Partial<Record<ProctorEventType, string>> = {
+  TabHidden: 'Left tab', BackNavigation: 'Back', CopyPaste: 'Copy / paste', FullScreenExit: 'Left full screen', WindowResized: 'Resized',
+};
 const CLOSE_REASON = { Finished: 'Finished by candidate', TimeUp: 'Time ran out', ClosedByAdmin: 'Closed by admin', Malpractice: 'Closed: malpractice' };
 
 type Action = 'block' | 'unlock' | 'malpractice' | 'repermit' | 'code' | 'edit';
@@ -101,7 +104,7 @@ export default function AttemptDetailPage() {
             </dl>
           </div>
 
-          {section && <ProctorCard s={section} />}
+          {a.sections.length > 0 && <ProctorCard sections={a.sections} selected={Math.min(tab, a.sections.length - 1)} onSelect={setTab} />}
 
           <div className="card">
             <div className="card-header"><h3>Interview feedback</h3></div>
@@ -264,29 +267,45 @@ function SectionPanel({ s, candidateView, setCandidateView }: { s: SectionResult
   );
 }
 
-/** FR-19: counts per type worked out from the events, plus a timeline. */
-function ProctorCard({ s }: { s: SectionResult }) {
+/** FR-19: counts for every section at a glance (like the PDF report), plus the timeline of the selected section. */
+function ProctorCard({ sections, selected, onSelect }: { sections: SectionResult[]; selected: number; onSelect: (i: number) => void }) {
+  const s = sections[selected];
   return (
     <div className="card">
-      <div className="card-header"><h3>Proctoring · {s.name}</h3>{s.flagged && <FlagBadge />}</div>
+      <div className="card-header"><h3>Proctoring</h3>{sections.some((x) => x.flagged) && <FlagBadge />}</div>
       <div className="card-body stack" style={{ gap: 12 }}>
-        <div className="counts">
-          {COUNTED.map((t) => {
-            const n = s.proctorCounts[t] ?? 0;
-            return (
-              <div key={t} className={`count-tile${n > 0 && t !== 'WindowResized' ? ' hot' : ''}`}>
-                <b>{n}</b><span>{EVENT_LABEL[t]}</span>
-              </div>
-            );
-          })}
+        <div className="proctor-table-wrap">
+          <table className="proctor-table">
+            <thead>
+              <tr>
+                <th scope="col">Section</th>
+                {COUNTED.map((t) => <th key={t} scope="col" title={EVENT_LABEL[t]}>{COUNT_SHORT[t]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {sections.map((x, i) => (
+                <tr key={x.attemptSectionId} className={i === selected ? 'selected' : undefined}
+                  onClick={() => onSelect(i)} title={`Show ${x.name} in the question review and timeline`}>
+                  <th scope="row">{x.name}{x.flagged && <span className="flag-mark" aria-label="flagged" title="Flagged"> ⚑</span>}</th>
+                  {COUNTED.map((t) => {
+                    const n = x.proctorCounts[t] ?? 0;
+                    return <td key={t} className={n === 0 ? 'zero' : t === 'WindowResized' ? 'warn' : 'hot'}>{n}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {s.events.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No events recorded.</p> : (
-          <ul className="timeline" aria-label="Proctoring timeline">
-            {s.events.map((e, i) => (
-              <li key={i}><span className="mono muted">{fmtTime(e.occurredAt)}</span><span>{EVENT_LABEL[e.type]}{e.detail ? <span className="muted"> · {e.detail}</span> : null}</span></li>
-            ))}
-          </ul>
-        )}
+        <div>
+          <h4 className="proctor-sub">Timeline · {s.name}</h4>
+          {s.events.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No events recorded in this section.</p> : (
+            <ul className="timeline" aria-label={`Proctoring timeline, ${s.name}`}>
+              {s.events.map((e, i) => (
+                <li key={i}><span className="mono muted">{fmtTime(e.occurredAt)}</span><span>{EVENT_LABEL[e.type]}{e.detail ? <span className="muted"> · {e.detail}</span> : null}</span></li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );

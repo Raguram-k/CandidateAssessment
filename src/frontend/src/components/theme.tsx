@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 
-// Light or dark theme. Follows the system setting until the person picks one; the choice is kept in this browser.
+// Light or dark theme. Light (white and brand blue) until the person picks dark; the choice is kept in this browser.
 type Theme = 'light' | 'dark';
-const KEY = 'ca.theme';
-const systemDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+const KEY = 'ca.theme.v2';
 
 function stored(): Theme | null {
   try {
@@ -21,17 +20,14 @@ function apply(theme: Theme) {
 
 /** Call once before the first render so the page never flashes the wrong theme. */
 export function initTheme() {
-  apply(stored() ?? (systemDark() ? 'dark' : 'light'));
-  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-    if (!stored()) apply(e.matches ? 'dark' : 'light');
-  });
+  apply(stored() ?? 'light');
 }
 
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme as Theme) ?? 'light');
 
   useEffect(() => {
-    // Keep in step when the system setting changes and no choice was saved.
+    // Keep every toggle on the page in step.
     const observer = new MutationObserver(() => setTheme((document.documentElement.dataset.theme as Theme) ?? 'light'));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();

@@ -1,119 +1,268 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../api';
-import { ErrorAlert, Loading, PageHeader, StatusBadge, fmtDate, useLoad } from '../components/ui';
+import { ErrorAlert, Loading, fmtDate, statusLabel, useLoad } from '../components/ui';
 import { ReadinessWarning } from './ReadinessWarning';
+import { useStaff } from './StaffApp';
 import type { AttemptStatus } from '../api/types';
+import './dashboard.css';
+
+/** Colour for each status in the donut and its legend (CSS variables, so both themes work). */
+const STATUS_COLOUR: Record<AttemptStatus, string> = {
+  Invited: 'var(--dash-invited)',
+  InProgress: 'var(--brand)',
+  Completed: 'var(--dash-ok)',
+  Blocked: 'var(--dash-warn)',
+  Malpractice: 'var(--dash-danger)',
+  Expired: 'var(--dash-muted)',
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
+const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
 
 /** FR-36: candidates per week, average score per section and set, pass-through by round. */
 export default function Dashboard() {
+  const user = useStaff();
   const { data, error, reload } = useLoad(() => staffApi.dashboard(), []);
   if (error) return <ErrorAlert message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
   const sc = data.statusCounts;
   const total = Object.values(sc).reduce((s, n) => s + (n ?? 0), 0);
+  const waiting = sc.Invited ?? 0;
+  const testing = sc.InProgress ?? 0;
+  const completed = sc.Completed ?? 0;
   const weeks = data.candidatesPerWeek.slice(-10);
-  const maxWeek = Math.max(1, ...weeks.map((w) => w.count));
-  const maxPass = Math.max(1, ...data.passThrough.map((p) => p.count));
+  const thisWeek = weeks.at(-1)?.count ?? 0;
+  const firstName = user.displayName.split(/[\s(]/)[0] || user.displayName;
+
+  const summary = total === 0
+    ? 'No candidates yet. Register one from the Candidates page to get started.'
+    : [
+      waiting > 0 && `${waiting} waiting to start`,
+      testing > 0 && `${testing} testing right now`,
+      `${completed} completed`,
+    ].filter(Boolean).join(' · ');
 
   return (
-    <>
-      <PageHeader title="Dashboard" subtitle="How candidates are moving through the assessment." />
+    <div className="dash">
+      <section className="dash-hero dash-rise" aria-labelledby="dash-title">
+        <HeroArt />
+        <div className="dash-hero-text">
+          <p className="dash-hero-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <h1 id="dash-title">{greeting()}, {firstName}</h1>
+          <p className="dash-hero-sub">{summary}</p>
+        </div>
+        <div className="dash-hero-actions">
+          <Link to="/staff/candidates" className="dash-hero-btn primary">View candidates</Link>
+          <Link to="/staff/results" className="dash-hero-btn">Results report</Link>
+        </div>
+      </section>
+
       <ReadinessWarning />
-      <div className="stack">
-        <div className="grid-4">
-          <Stat label="Attempts" value={total} sub="all time" />
-          <Stat label="Waiting to start" value={sc.Invited ?? 0} sub={<Link to="/staff/candidates">View candidates</Link>} />
-          <Stat label="Testing now" value={sc.InProgress ?? 0} sub="sections open" />
-          <Stat label="Completed" value={sc.Completed ?? 0} sub={`${total ? Math.round(((sc.Completed ?? 0) / total) * 100) : 0}% of attempts`} />
-        </div>
 
-        <div className="grid-2">
-          <div className="card">
-            <div className="card-header"><h3>Candidates registered per week</h3></div>
-            <div className="card-body">
-              {weeks.length === 0 ? <p className="muted">No data yet.</p> : (
-                <div className="cols" role="img" aria-label={`Registrations per week: ${weeks.map((w) => `${fmtDate(w.weekStart)} ${w.count}`).join(', ')}`}>
-                  {weeks.map((w) => (
-                    <div key={w.weekStart} className="col">
-                      <span className="col-value">{w.count}</span>
-                      <div className="col-bar" style={{ height: `${(w.count / maxWeek) * 120}px` }} />
-                      <span className="col-label">{new Date(w.weekStart).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</span>
-                    </div>
-                  ))}
+      <div className="dash-kpis">
+        <Kpi tone="blue" icon={<UsersGlyph />} label="Attempts" value={total} sub={thisWeek > 0 ? `+${thisWeek} registered this week` : 'all time'} delay={0} />
+        <Kpi tone="violet" icon={<ClockGlyph />} label="Waiting to start" value={waiting}
+          sub={<Link to="/staff/candidates">View candidates →</Link>} delay={1} />
+        <Kpi tone="cyan" icon={<PulseGlyph />} label="Testing now" value={testing} sub="sections open" delay={2} live={testing > 0} />
+        <Kpi tone="green" icon={<CheckGlyph />} label="Completed" value={completed} sub={`${pct(completed, total)}% of attempts`} delay={3}
+          meter={pct(completed, total)} />
+      </div>
+
+      <div className="dash-grid">
+        <Panel title="Candidates registered per week" hint="Last 10 weeks" className="span-2" delay={4}>
+          {weeks.length === 0 ? <Empty text="No registrations yet." /> : <WeekChart weeks={weeks} />}
+        </Panel>
+
+        <Panel title="Attempt status" delay={5}>
+          {total === 0 ? <Empty text="No attempts yet." /> : <StatusDonut counts={sc} total={total} />}
+        </Panel>
+
+        <Panel title="Pass-through" hint="Share of registered candidates" delay={6}>
+          <div className="funnel">
+            {data.passThrough.map((p, i) => {
+              const base = data.passThrough[0]?.count ?? 0;
+              return (
+                <div key={p.stage} className="funnel-row">
+                  <div className="funnel-head"><span>{p.stage}</span><span className="funnel-num"><b>{p.count}</b> · {pct(p.count, base)}%</span></div>
+                  <div className="funnel-track"><div className="funnel-fill" style={{ width: `${Math.max(p.count ? 2 : 0, pct(p.count, base))}%`, animationDelay: `${0.35 + i * 0.08}s` }} /></div>
                 </div>
-              )}
-            </div>
+              );
+            })}
           </div>
+        </Panel>
 
-          <div className="card">
-            <div className="card-header"><h3>Pass-through</h3></div>
-            <div className="card-body bars">
-              {data.passThrough.map((p) => (
-                <div key={p.stage} className="bar-row">
-                  <span>{p.stage}</span>
-                  <div className="bar-track"><div className="bar-fill" style={{ width: `${(p.count / maxPass) * 100}%` }} /></div>
-                  <span className="bar-value">{p.count}</span>
-                </div>
-              ))}
-            </div>
+        <Panel title="Average score by section" className="span-2" delay={7}>
+          <div className="rings">
+            {data.averageBySection.map((s) => (
+              <Ring key={s.section} label={s.section} value={s.attempts ? s.average : null} max={s.maxScore} attempts={s.attempts} />
+            ))}
           </div>
+        </Panel>
+      </div>
 
-          <div className="card">
-            <div className="card-header"><h3>Average score by section</h3></div>
-            <div className="card-body bars">
-              {data.averageBySection.map((s) => (
-                <div key={s.section} className="bar-row">
-                  <span>{s.section}</span>
-                  <div className="bar-track"><div className="bar-fill" style={{ width: `${(s.average / s.maxScore) * 100}%` }} /></div>
-                  <span className="bar-value">{s.attempts ? `${s.average.toFixed(1)} / ${s.maxScore}` : '—'}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="card-header"><h3>Status</h3></div>
-            <div className="card-body">
-              <table className="table">
-                <tbody>
-                  {(Object.entries(sc) as [AttemptStatus, number][]).map(([s, n]) => (
-                    <tr key={s}><td><StatusBadge status={s} /></td><td className="num">{n}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header"><h3>Average score by question set</h3><span className="small muted">Sets that score far from the others may be too hard or too easy.</span></div>
+      <Panel title="Average score by question set" hint="Sets that score far from the others may be too hard or too easy." delay={8} flush>
+        {data.averageBySet.length === 0 ? <Empty text="No sections taken yet." /> : (
           <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Set</th><th>Section</th><th className="num">Sections taken</th><th className="num">Average</th><th style={{ width: '35%' }}></th></tr></thead>
+            <table className="table dash-table">
+              <thead><tr><th>Set</th><th>Section</th><th className="num">Sections taken</th><th className="num">Average</th><th style={{ width: '38%' }}><span className="sr-only">Average as a bar</span></th></tr></thead>
               <tbody>
-                {data.averageBySet.map((s) => (
-                  <tr key={s.setCode + s.section}>
-                    <td className="mono">{s.setCode}</td><td>{s.section}</td><td className="num">{s.attempts}</td>
-                    <td className="num">{s.average.toFixed(1)} / {s.maxScore}</td>
-                    <td><div className="bar-track"><div className="bar-fill" style={{ width: `${(s.average / s.maxScore) * 100}%` }} /></div></td>
-                  </tr>
-                ))}
+                {data.averageBySet.map((s) => {
+                  const p = pct(s.average, s.maxScore);
+                  return (
+                    <tr key={s.setCode + s.section}>
+                      <td><span className="set-chip">{s.setCode}</span></td><td>{s.section}</td><td className="num">{s.attempts}</td>
+                      <td className="num"><b>{s.average.toFixed(1)}</b> <span className="muted">/ {s.maxScore}</span></td>
+                      <td><div className="funnel-track slim"><div className={`funnel-fill ${p < 40 ? 'low' : p > 85 ? 'high' : ''}`} style={{ width: `${p}%` }} /></div></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function Stat({ label, value, sub }: { label: string; value: number; sub?: React.ReactNode }) {
-  return (
-    <div className="card stat">
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      {sub && <div className="stat-sub">{sub}</div>}
+        )}
+      </Panel>
     </div>
   );
 }
+
+function Panel({ title, hint, className = '', delay = 0, flush, children }: {
+  title: string; hint?: string; className?: string; delay?: number; flush?: boolean; children: ReactNode;
+}) {
+  return (
+    <section className={`card dash-card dash-rise ${className}`} style={{ animationDelay: `${delay * 0.05}s` }}>
+      <div className="card-header"><h3>{title}</h3>{hint && <span className="small muted">{hint}</span>}</div>
+      {flush ? children : <div className="card-body">{children}</div>}
+    </section>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="muted dash-empty">{text}</p>;
+}
+
+function Kpi({ tone, icon, label, value, sub, delay, live, meter }: {
+  tone: string; icon: ReactNode; label: string; value: number; sub?: ReactNode; delay: number; live?: boolean; meter?: number;
+}) {
+  return (
+    <div className={`card kpi kpi-${tone} dash-rise`} style={{ animationDelay: `${delay * 0.05}s` }}>
+      <div className="kpi-top">
+        <span className="kpi-icon" aria-hidden="true">{icon}</span>
+        {live && <span className="kpi-live"><span className="kpi-dot" />Live</span>}
+      </div>
+      <div className="kpi-value">{value}</div>
+      <div className="kpi-label">{label}</div>
+      {sub && <div className="kpi-sub">{sub}</div>}
+      {meter !== undefined && <div className="kpi-meter" aria-hidden="true"><span style={{ width: `${meter}%` }} /></div>}
+    </div>
+  );
+}
+
+function WeekChart({ weeks }: { weeks: { weekStart: string; count: number }[] }) {
+  const max = Math.max(1, ...weeks.map((w) => w.count));
+  const top = Math.max(2, Math.ceil(max / 2) * 2); // even number so the middle guide is a whole number
+  return (
+    <div className="wchart" role="img" aria-label={`Registrations per week: ${weeks.map((w) => `${fmtDate(w.weekStart)} ${w.count}`).join(', ')}`}>
+      <div className="wchart-guides" aria-hidden="true">
+        {[top, top / 2, 0].map((g) => <div key={g} className="wchart-guide"><span>{g}</span></div>)}
+      </div>
+      <div className="wchart-cols">
+        {weeks.map((w, i) => (
+          <div key={w.weekStart} className="wchart-col">
+            <div className="wchart-bar" style={{ height: `${(w.count / top) * 100}%`, animationDelay: `${0.3 + i * 0.05}s` }}>
+              <span className="wchart-val">{w.count}</span>
+            </div>
+            <span className="wchart-label">{new Date(w.weekStart).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StatusDonut({ counts, total }: { counts: Partial<Record<AttemptStatus, number>>; total: number }) {
+  const entries = (Object.entries(counts) as [AttemptStatus, number][]).filter(([, n]) => n > 0);
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <div className="donut-wrap">
+      <svg className="donut" viewBox="0 0 120 120" role="img" aria-label={entries.map(([s, n]) => `${statusLabel(s)} ${n}`).join(', ')}>
+        <circle cx="60" cy="60" r={r} className="donut-track" />
+        {entries.map(([s, n]) => {
+          const len = (n / total) * c;
+          const gap = entries.length > 1 ? Math.min(2, len / 3) : 0;
+          const seg = (
+            <circle key={s} cx="60" cy="60" r={r} className="donut-seg" stroke={STATUS_COLOUR[s]}
+              strokeDasharray={`${Math.max(0, len - gap)} ${c}`} strokeDashoffset={-offset} />
+          );
+          offset += len;
+          return seg;
+        })}
+        <text x="60" y="57" className="donut-total">{total}</text>
+        <text x="60" y="73" className="donut-caption">attempts</text>
+      </svg>
+      <ul className="legend">
+        {entries.map(([s, n]) => (
+          <li key={s}>
+            <span className="legend-dot" style={{ background: STATUS_COLOUR[s] }} />
+            <span className="legend-name">{statusLabel(s)}</span>
+            <span className="legend-num">{n}</span>
+            <span className="legend-pct">{pct(n, total)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Ring({ label, value, max, attempts }: { label: string; value: number | null; max: number; attempts: number }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const p = value === null ? 0 : Math.min(1, value / max);
+  return (
+    <div className="ring">
+      <svg viewBox="0 0 84 84" className="ring-svg" aria-hidden="true">
+        <defs>
+          <linearGradient id={`ring-${label}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--dash-ring-a)" />
+            <stop offset="100%" stopColor="var(--dash-ring-b)" />
+          </linearGradient>
+        </defs>
+        <circle cx="42" cy="42" r={r} className="ring-track" />
+        <circle cx="42" cy="42" r={r} className="ring-fill" stroke={`url(#ring-${label})`}
+          strokeDasharray={`${p * c} ${c}`} />
+      </svg>
+      <div className="ring-centre"><b>{value === null ? '—' : `${Math.round(p * 100)}%`}</b></div>
+      <div className="ring-label">{label}</div>
+      <div className="ring-sub">{value === null ? 'Not taken yet' : `${value.toFixed(1)} / ${max} · ${attempts} taken`}</div>
+    </div>
+  );
+}
+
+/** Soft circles and a wave behind the welcome text. Decorative only. */
+function HeroArt() {
+  return (
+    <svg className="dash-hero-art" viewBox="0 0 600 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+      <circle cx="520" cy="30" r="110" fill="rgb(255 255 255 / 10%)" />
+      <circle cx="600" cy="170" r="90" fill="rgb(255 255 255 / 8%)" />
+      <circle cx="400" cy="200" r="60" fill="rgb(255 255 255 / 6%)" />
+      <path d="M0 160 C 120 120, 240 200, 360 150 S 560 110, 600 140 L 600 200 L 0 200 Z" fill="rgb(255 255 255 / 7%)" />
+      <g fill="rgb(255 255 255 / 22%)">
+        {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={300 + (i % 6) * 16} cy={30 + Math.floor(i / 6) * 16} r="1.6" />)}
+      </g>
+    </svg>
+  );
+}
+
+const Glyph = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+);
+const UsersGlyph = () => <Glyph><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7" /></Glyph>;
+const ClockGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Glyph>;
+const PulseGlyph = () => <Glyph><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></Glyph>;
+const CheckGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.7 2.7L16.5 9.5" /></Glyph>;
