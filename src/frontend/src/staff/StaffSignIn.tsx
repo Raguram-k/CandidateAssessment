@@ -3,6 +3,7 @@ import { staffApi, usingMocks } from '../api';
 import { MockBanner, errorMessage } from '../components/ui';
 import { ThemeToggle } from '../components/theme';
 import { useSession } from './StaffApp';
+import { BrandLogo } from '../components/brand';
 
 export default function StaffSignIn() {
   const { setUser } = useSession();
@@ -30,7 +31,7 @@ export default function StaffSignIn() {
       <ThemeToggle className="on-dark signin-theme" />
       <div className="center-page">
         <div className="signin-card card card-pad">
-          <div className="staff-brand dark"><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span></div>
+          <div className="staff-brand dark"><BrandLogo caption="Staff portal" fallback={<><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span></>} /></div>
           <h1>Sign in</h1>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           <form onSubmit={submit} noValidate>

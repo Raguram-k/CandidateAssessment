@@ -70,6 +70,7 @@ staff.MapAudit();
 staff.MapStaffUsers();
 staff.MapProfile();
 staff.MapStaffCandidateProfile();
+staff.MapCandidateCv();
 
 // A new database gets its first super admin from configuration (Bootstrap:SuperAdmin), so someone can sign in.
 using (var scope = app.Services.CreateScope())

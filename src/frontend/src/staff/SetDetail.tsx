@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { Question, QuestionOption } from '../api/types';
 import { ErrorAlert, Loading, Modal, PageHeader, QuestionText, errorMessage, useLoad } from '../components/ui';
+import { questionCode } from './setCodes';
 
 export default function SetDetail() {
   const { setId } = useParams();
@@ -49,7 +50,7 @@ export default function SetDetail() {
         {questions.map((q) => (
           <div key={q.id} className="q-item">
             <div className="row" style={{ marginBottom: 6 }}>
-              <b>Q{q.questionNo}</b>
+              <b className="mono">{questionCode(set.setCode, q.questionNo)}</b>
               {q.versionNo > 1 && <span className="badge">v{q.versionNo}</span>}
               {q.answered && <span className="badge badge-info" title="Editing creates a new version; past answers keep the old one">Answered</span>}
               <span className="spacer" />

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { QuestionSet, SectionCode } from '../api/types';
 import { ErrorAlert, Loading, Modal, PageHeader, errorMessage, useLoad } from '../components/ui';
+import { nextSetCode } from './setCodes';
 
 const SECTIONS: { code: SectionCode; name: string }[] = [
   { code: 'TECH', name: 'Technical' }, { code: 'SQL', name: 'SQL' }, { code: 'APT', name: 'Aptitude' },
@@ -52,7 +53,7 @@ export default function QuestionBank() {
           );
         })}
       </div>
-      {creating && <NewSetDialog onClose={() => setCreating(false)} />}
+      {creating && <NewSetDialog sets={data.sets} onClose={() => setCreating(false)} />}
     </>
   );
 }
@@ -71,12 +72,12 @@ function SetRow({ s, min }: { s: QuestionSet; min: number }) {
   );
 }
 
-function NewSetDialog({ onClose }: { onClose: () => void }) {
+/** The app names the set (next free number for the section/language, e.g. JS2); the user only picks where it goes. */
+function NewSetDialog({ sets, onClose }: { sets: QuestionSet[]; onClose: () => void }) {
   const navigate = useNavigate();
   const { data: languages } = useLoad(() => staffApi.languages(), []);
   const [section, setSection] = useState<SectionCode>('TECH');
   const [language, setLanguage] = useState('');
-  const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -84,7 +85,7 @@ function NewSetDialog({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const s = await staffApi.createSet({ sectionCode: section, languageCode: section === 'TECH' ? language : undefined, setCode: code });
+      const s = await staffApi.createSet({ sectionCode: section, languageCode: section === 'TECH' ? language : undefined, setCode: '' });
       navigate(`/staff/questions/sets/${s.id}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -95,7 +96,7 @@ function NewSetDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="New question set" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" form="set-form" disabled={busy || !code.trim() || (section === 'TECH' && !language)}>Create set</button></>}>
+        <button className="btn btn-primary" form="set-form" disabled={busy || (section === 'TECH' && !language)}>Create set</button></>}>
       <form id="set-form" onSubmit={submit}>
         <ErrorAlert message={error} />
         <div className="field">
@@ -114,9 +115,12 @@ function NewSetDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="field">
-          <label htmlFor="s-code">Set code</label>
-          <input id="s-code" className="input mono" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. TJ2" />
-          <span className="hint">A display code only. Section and language are stored separately.</span>
+          <span className="label">Set code</span>
+          {section === 'TECH' && !language
+            ? <span className="muted">Choose a language to see the code.</span>
+            : <span><b className="mono" id="s-code">{nextSetCode(section, section === 'TECH' ? language : null,
+                sets.filter((s) => s.sectionCode === section && (section !== 'TECH' || s.languageCode === language)).map((s) => s.setCode))}</b></span>}
+          <span className="hint">Made by the app from the language or section and the next set number. Questions get codes like JS1Q1.</span>
         </div>
       </form>
     </Modal>

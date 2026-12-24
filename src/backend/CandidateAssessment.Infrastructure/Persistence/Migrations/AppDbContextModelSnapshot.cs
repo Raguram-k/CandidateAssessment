@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219124307_StaffProfileFields";
+    public override string LastMigrationId => "20261224115759_CandidateReferralAndCv";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -246,6 +246,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nchar(10)")
                     .IsFixedLength();
 
+                b.Property<string>("Referral")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("ReferredBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Lockout", "CandidateAssessment.Domain.Entities.Candidate.Lockout#SignInLockout", b1 =>
                     {
                         b1.IsRequired();
@@ -267,6 +275,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Candidates");
+            });
+
+        modelBuilder.Entity("CandidateAssessment.Domain.Entities.CandidateCv", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CandidateId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long>("SizeBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("UploadedById")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CandidateId")
+                    .IsUnique();
+
+                b.HasIndex("UploadedById");
+
+                b.ToTable("CandidateCvs");
             });
 
         modelBuilder.Entity("CandidateAssessment.Domain.Entities.InterviewFeedback", b =>
@@ -879,6 +931,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("CandidateAssessment.Domain.Entities.CandidateCv", b =>
+            {
+                b.HasOne("CandidateAssessment.Domain.Entities.Candidate", null)
+                    .WithOne("Cv")
+                    .HasForeignKey("CandidateAssessment.Domain.Entities.CandidateCv", "CandidateId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("CandidateAssessment.Domain.Entities.StaffUser", null)
+                    .WithMany()
+                    .HasForeignKey("UploadedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("CandidateAssessment.Domain.Entities.InterviewFeedback", b =>
             {
                 b.HasOne("CandidateAssessment.Domain.Entities.Attempt", null)
@@ -1012,6 +1079,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("CandidateAssessment.Domain.Entities.Candidate", b =>
             {
                 b.Navigation("Attempts");
+
+                b.Navigation("Cv");
             });
 
         modelBuilder.Entity("CandidateAssessment.Domain.Entities.Question", b =>

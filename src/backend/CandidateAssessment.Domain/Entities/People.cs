@@ -31,8 +31,23 @@ public class Candidate : Entity
     /// <summary>10 digits, starting 6-9. Unique. See <see cref="PhoneNumber"/>.</summary>
     public required string Phone { get; set; }
     public string? Email { get; set; }
+    /// <summary>How they came to apply, and who or what referred them (employee, consultancy, portal...). Both optional.</summary>
+    public ReferralSource? Referral { get; set; }
+    public string? ReferredBy { get; set; }
     public long CreatedById { get; set; }
     /// <summary>FR-4: failed access-code sign-ins, counted per person rather than per attempt.</summary>
     public SignInLockout Lockout { get; set; } = new();
     public List<Attempt> Attempts { get; set; } = [];
+    public CandidateCv? Cv { get; set; }
+}
+
+/// <summary>The candidate's CV: one file per candidate (a new upload replaces it). PDF, DOC or DOCX, checked by content.</summary>
+public class CandidateCv : Entity
+{
+    public long CandidateId { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long SizeBytes { get; set; }
+    public required byte[] Content { get; set; }
+    public long UploadedById { get; set; }
 }

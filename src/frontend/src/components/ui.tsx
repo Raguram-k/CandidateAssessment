@@ -139,6 +139,11 @@ export function Modal({ title, children, footer, onClose, wide }: {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1} style={wide ? { width: 'min(760px, 100%)' } : undefined}>
         <div className="modal-header row">
+          <span className="modal-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" />
+            </svg>
+          </span>
           <h2 id={id}>{title}</h2>
           <span className="spacer" />
           <button className="btn btn-ghost btn-sm modal-close" onClick={onClose} aria-label="Close">✕</button>

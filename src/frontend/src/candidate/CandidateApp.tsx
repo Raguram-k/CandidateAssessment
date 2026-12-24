@@ -5,6 +5,7 @@ import { candidateApi } from '../api';
 import type { CandidateAttempt } from '../api/types';
 import { MockBanner } from '../components/ui';
 import { ThemeToggle } from '../components/theme';
+import { BrandLogo } from '../components/brand';
 import SignIn from './SignIn';
 import Instructions from './Instructions';
 import SectionChoice from './SectionChoice';
@@ -28,7 +29,7 @@ export function CandidateShell({ children, right }: { children: ReactNode; right
       <a href="#main" className="skip-link">Skip to content</a>
       <MockBanner />
       <header className="cand-header">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">CA</span> Candidate Assessment</div>
+        <div className="brand"><BrandLogo caption="Candidate assessment" fallback={<><span className="brand-mark" aria-hidden="true">CA</span> Candidate Assessment</>} /></div>
         <span className="spacer" />
         <ThemeToggle />
         {right}

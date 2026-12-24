@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { staffApi } from '../api';
-import type { CandidateRow, SectionCode } from '../api/types';
+import type { CandidateCv, CandidateRow, SectionCode } from '../api/types';
 import { ErrorAlert, FlagBadge, Loading, Modal, OutcomeBadge, PageHeader, StatusBadge, errorMessage, fmtDate, fmtDateTime, fmtTime, useLoad } from '../components/ui';
 import { ScoreCell } from './shared';
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
+import { CV_ACCEPT, FileIcon, cvProblem, fmtBytes, referralLabel, referredByLabel } from './CandidateExtras';
 
 const SECTIONS: SectionCode[] = ['TECH', 'SQL', 'APT'];
 const total = (r: CandidateRow) => {
@@ -60,6 +61,9 @@ export default function CandidateProfilePage() {
             <dt>Name</dt><dd>{c.name}</dd>
             <dt>Phone</dt><dd className="mono">{c.phone}</dd>
             <dt>Email</dt><dd>{c.email ?? <span className="muted">—</span>}</dd>
+            <dt>Referral mode</dt><dd>{referralLabel(c.referral) ?? <span className="muted">Not specified</span>}</dd>
+            {c.referral && <><dt>{referredByLabel(c.referral)}</dt><dd>{c.referredBy ?? <span className="muted">—</span>}</dd></>}
+            <dt>CV</dt><dd><CvRow candidateId={c.id} name={c.name} cv={c.cv} canChange={isAdmin} onChanged={reload} /></dd>
             <dt>Registered</dt><dd>{fmtDateTime(c.registeredAt)}</dd>
             <dt>Registered by</dt><dd>{c.registeredBy}</dd>
             <dt>Sign-in</dt>
@@ -121,6 +125,82 @@ export default function CandidateProfilePage() {
       {editing && <EditCandidateDialog candidate={c} onClose={() => setEditing(false)} onSaved={reload} />}
       {unlocking && <UnlockDialog candidateId={c.id} name={c.name} lockedUntil={c.lockedUntil} onClose={() => setUnlocking(false)} onDone={reload} />}
     </>
+  );
+}
+
+/** The CV on file: download for anyone who can see the profile; upload, replace and remove for admins. */
+function CvRow({ candidateId, name, cv, canChange, onChanged }: {
+  candidateId: number; name: string; cv: CandidateCv | null; canChange: boolean; onChanged: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<'upload' | 'download'>();
+  const [error, setError] = useState<string>();
+  const [removing, setRemoving] = useState(false);
+
+  async function run(kind: 'upload' | 'download', work: () => Promise<unknown>) {
+    setBusy(kind);
+    setError(undefined);
+    try { await work(); } catch (err) { setError(errorMessage(err)); } finally { setBusy(undefined); }
+  }
+
+  function upload(file: File | undefined) {
+    if (input.current) input.current.value = '';
+    if (!file) return;
+    const p = cvProblem(file);
+    if (p) { setError(p); return; }
+    void run('upload', async () => { await staffApi.uploadCandidateCv(candidateId, file); onChanged(); });
+  }
+
+  return (
+    <div className="cv-row">
+      {cv ? (
+        <div className="cv-file">
+          <FileIcon />
+          <div className="cv-chosen-text">
+            <button type="button" className="link-btn" title={`Download ${cv.fileName}`} disabled={!!busy}
+              onClick={() => run('download', () => staffApi.downloadCandidateCv(candidateId, cv.fileName))}>
+              {busy === 'download' ? 'Downloading…' : cv.fileName}
+            </button>
+            <span className="small muted">{fmtBytes(cv.sizeBytes)} · uploaded {fmtDate(cv.uploadedAt)}</span>
+          </div>
+        </div>
+      ) : <span className="muted">No CV on file</span>}
+      {canChange && (
+        <div className="row cv-actions">
+          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}>
+            {busy === 'upload' ? 'Uploading…' : cv ? 'Replace' : 'Upload CV'}
+          </button>
+          {cv && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setRemoving(true)}>Remove</button>}
+          <input ref={input} type="file" accept={CV_ACCEPT} className="sr-only" tabIndex={-1} aria-label={`CV file for ${name}`}
+            onChange={(e) => upload(e.target.files?.[0])} />
+        </div>
+      )}
+      {error && <span className="error" role="alert">{error}</span>}
+      {removing && cv && <RemoveCvDialog candidateId={candidateId} name={name} fileName={cv.fileName} onClose={() => setRemoving(false)} onDone={onChanged} />}
+    </div>
+  );
+}
+
+function RemoveCvDialog({ candidateId, name, fileName, onClose, onDone }: {
+  candidateId: number; name: string; fileName: string; onClose: () => void; onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try { await staffApi.deleteCandidateCv(candidateId); onDone(); onClose(); }
+    catch (err) { setError(errorMessage(err)); setBusy(false); }
+  }
+  return (
+    <Modal title="Remove CV" onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-danger" onClick={remove} disabled={busy}>{busy ? 'Removing…' : 'Remove CV'}</button>
+      </>}>
+      <ErrorAlert message={error} />
+      <p>Remove <b>{fileName}</b> from <b>{name}</b>'s profile? The file is deleted; the removal is recorded in the audit log.</p>
+    </Modal>
   );
 }
 

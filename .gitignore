@@ -20,3 +20,6 @@ appsettings.*.local.json
 # OS
 Thumbs.db
 .DS_Store
+
+# Company logo: kept on this PC only, never pushed (the app falls back to the CA mark without it)
+src/frontend/public/brand/

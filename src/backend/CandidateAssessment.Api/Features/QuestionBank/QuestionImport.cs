@@ -22,8 +22,48 @@ public static class QuestionImport
     private const int MaxRows = 5000;
     private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+    /// <summary>The template's columns, in order. Headers are matched loosely (case, spaces and brackets ignored).</summary>
     public static readonly string[] Columns =
-        ["Section", "Language", "SetCode", "QuestionNo", "QuestionText", "OptionA", "OptionB", "OptionC", "OptionD", "Correct", "Status"];
+        ["Question type", "Language (if technical)", "Set no", "Question no", "Question", "Option1", "Option2", "Option3", "Option4", "Answer"];
+
+    /// <summary>Each field and the header spellings accepted for it. The older template's names still work.</summary>
+    private static readonly (string Field, string[] Headers)[] Fields =
+    [
+        ("Section", ["questiontype", "section", "type"]),
+        ("Language", ["languageiftechnical", "language"]),
+        ("SetNo", ["setno", "setnumber", "set"]),
+        ("SetCode", ["setcode"]),
+        ("QuestionNo", ["questionno", "questionnumber", "qno"]),
+        ("Text", ["question", "questiontext"]),
+        ("Option1", ["option1", "optiona"]),
+        ("Option2", ["option2", "optionb"]),
+        ("Option3", ["option3", "optionc"]),
+        ("Option4", ["option4", "optiond"]),
+        ("Answer", ["answer", "correct"]),
+        ("Status", ["status"]),
+    ];
+
+    /// <summary>Column names as the error report shows them.</summary>
+    private static readonly Dictionary<string, string> Display = new()
+    {
+        ["Section"] = "Question type", ["Language"] = "Language", ["SetNo"] = "Set no", ["SetCode"] = "Set code",
+        ["QuestionNo"] = "Question no", ["Text"] = "Question", ["Option1"] = "Option1", ["Option2"] = "Option2",
+        ["Option3"] = "Option3", ["Option4"] = "Option4", ["Answer"] = "Answer", ["Status"] = "Status",
+    };
+
+    private static readonly Dictionary<string, string> SectionAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["technical"] = "TECH", ["tech"] = "TECH", ["techical"] = "TECH", ["technicals"] = "TECH",
+        ["sql"] = "SQL", ["aptitude"] = "APT", ["apt"] = "APT", ["aptitute"] = "APT",
+    };
+
+    private static readonly Dictionary<string, string> LanguageAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["java"] = "JAVA", ["python"] = "PY", ["py"] = "PY", ["c"] = "C", ["cpp"] = "CPP", ["c++"] = "CPP",
+        ["jscript"] = "JS", ["javascript"] = "JS", ["js"] = "JS", ["java script"] = "JS",
+    };
+
+    private static string Key(string header) => new(header.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     private sealed record Row(int RowNo, Section Section, Language? Language, string SetCode, int QuestionNo, string Text,
         List<(string Text, bool IsCorrect)> Options, SetStatus Status)
@@ -57,8 +97,16 @@ public static class QuestionImport
         using (book)
         {
             var sheet = book.Worksheets.FirstOrDefault(w => w.Name.Equals("Questions", StringComparison.OrdinalIgnoreCase)) ?? book.Worksheet(1);
-            var header = sheet.Row(1).CellsUsed().ToDictionary(c => c.GetString().Trim().Replace(" ", ""), c => c.Address.ColumnNumber, StringComparer.OrdinalIgnoreCase);
-            var missing = Columns.Where(c => c != "Status" && !header.ContainsKey(c)).ToList();
+            var headers = sheet.Row(1).CellsUsed().Select(c => (Key: Key(c.GetString()), Col: c.Address.ColumnNumber)).ToList();
+            var column = new Dictionary<string, int>();
+            foreach (var (field, names) in Fields)
+            {
+                var hit = names.Select(n => headers.FirstOrDefault(h => h.Key == n)).FirstOrDefault(h => h.Col > 0);
+                if (hit.Col > 0) column[field] = hit.Col;
+            }
+            var missing = new[] { "Section", "QuestionNo", "Text", "Option1", "Option2", "Option3", "Option4", "Answer" }
+                .Where(f => !column.ContainsKey(f)).Select(f => Display[f]).ToList();
+            if (!column.ContainsKey("SetNo") && !column.ContainsKey("SetCode")) missing.Insert(Math.Min(1, missing.Count), "Set no");
             if (missing.Count > 0)
                 return Report(file.FileName, 0, [new ImportError(1, null, $"Missing column(s): {string.Join(", ", missing)}. Use the template.")], [], false);
 
@@ -67,45 +115,65 @@ public static class QuestionImport
 
             for (var r = 2; r <= last; r++)
             {
-                string Cell(string col) => header.TryGetValue(col, out var c) ? sheet.Cell(r, c).GetString().Trim() : "";
-                if (Columns.All(c => Cell(c).Length == 0)) continue; // blank line
+                string Cell(string field) => column.TryGetValue(field, out var c) ? sheet.Cell(r, c).GetString().Trim() : "";
+                if (Fields.All(f => Cell(f.Field).Length == 0)) continue; // blank line
                 var before = errors.Count;
-                void Error(string? col, string msg) => errors.Add(new ImportError(r, col, msg));
+                void Error(string? field, string msg) => errors.Add(new ImportError(r, field is null ? null : Display[field], msg));
 
-                foreach (var col in new[] { "Section", "SetCode", "QuestionNo", "QuestionText", "OptionA", "OptionB", "OptionC", "OptionD", "Correct" })
-                    if (Cell(col).Length == 0) Error(col, "This field is blank.");
+                foreach (var f in new[] { "Section", "QuestionNo", "Text", "Option1", "Option2", "Option3", "Option4", "Answer" })
+                    if (Cell(f).Length == 0) Error(f, "This field is blank.");
 
-                var section = sections.FirstOrDefault(s => s.Code.Equals(Cell("Section"), StringComparison.OrdinalIgnoreCase)
-                                                        || s.Name.Equals(Cell("Section"), StringComparison.OrdinalIgnoreCase));
-                if (section is null && Cell("Section").Length > 0) Error("Section", $"Unknown section “{Cell("Section")}”. Use TECH, SQL or APT.");
+                var typeText = Cell("Section");
+                var sectionCode = SectionAliases.TryGetValue(typeText, out var sc) ? sc : typeText;
+                var section = sections.FirstOrDefault(s => s.Code.Equals(sectionCode, StringComparison.OrdinalIgnoreCase)
+                                                        || s.Name.Equals(sectionCode, StringComparison.OrdinalIgnoreCase));
+                if (section is null && typeText.Length > 0) Error("Section", $"Unknown question type “{typeText}”. Use technical, sql or aptitude.");
 
                 Language? language = null;
                 var langText = Cell("Language");
                 if (section is { RequiresLanguage: true })
                 {
-                    language = languages.FirstOrDefault(l => l.Code.Equals(langText, StringComparison.OrdinalIgnoreCase) || l.Name.Equals(langText, StringComparison.OrdinalIgnoreCase));
-                    if (language is null) Error("Language", langText.Length == 0 ? $"{section.Name} questions need a language." : $"Unknown language “{langText}”.");
+                    var langCode = LanguageAliases.TryGetValue(langText, out var lc) ? lc : langText;
+                    language = languages.FirstOrDefault(l => l.Code.Equals(langCode, StringComparison.OrdinalIgnoreCase) || l.Name.Equals(langCode, StringComparison.OrdinalIgnoreCase));
+                    if (language is null)
+                        Error("Language", langText.Length == 0 ? $"{section.Name} questions need a language (c, cpp, jscript, java or python)."
+                            : $"Unknown language “{langText}”. Use c, cpp, jscript, java or python.");
                 }
                 else if (section is not null && langText.Length > 0)
                 {
                     Error("Language", $"{section.Name} questions don’t have a language. Leave it blank.");
                 }
 
-                var setCode = Cell("SetCode").ToUpperInvariant();
-                if (setCode.Length > 20) Error("SetCode", "Set code is longer than 20 characters.");
-                if (!int.TryParse(Cell("QuestionNo"), out var qno) || qno < 1) { if (Cell("QuestionNo").Length > 0) Error("QuestionNo", "Question number must be a whole number of 1 or more."); }
+                // The set code is made from the set number (java + set 1 = JS1). An older file may still give a code.
+                var setCode = "";
+                var setNoText = Cell("SetNo");
+                if (setNoText.Length > 0)
+                {
+                    if (!int.TryParse(setNoText, out var setNo) || setNo < 1 || setNo > 9999) Error("SetNo", "Set no must be a whole number of 1 or more.");
+                    else if (section is not null && (language is not null || !section.RequiresLanguage))
+                        setCode = SetCodes.For(section.Code, language?.Code, setNo);
+                }
+                else if (Cell("SetCode").Length > 0)
+                {
+                    setCode = Cell("SetCode").ToUpperInvariant();
+                    if (setCode.Length > 20) Error("SetCode", "Set code is longer than 20 characters.");
+                }
+                else Error(column.ContainsKey("SetNo") ? "SetNo" : "SetCode", "This field is blank.");
 
-                var correct = Cell("Correct").ToUpperInvariant().Replace(" ", "");
-                var marks = correct.Split(',', ';', '/').Where(x => x.Length > 0).ToList();
-                if (correct.Length > 0 && (marks.Count != 1 || !QuestionBankEndpoints.Labels.Contains(marks[0])))
-                    Error("Correct", marks.Count > 1 ? $"Exactly one option must be marked correct (found {marks.Count})." : "Correct must be A, B, C or D.");
+                if (!int.TryParse(Cell("QuestionNo"), out var qno) || qno < 1) { if (Cell("QuestionNo").Length > 0) Error("QuestionNo", "Question no must be a whole number of 1 or more."); }
 
-                var options = QuestionBankEndpoints.Labels.Select(l => (Text: Cell($"Option{l}"), IsCorrect: marks.Count == 1 && marks[0] == l)).ToList();
-                var texts = options.Select(o => o.Text.ToLowerInvariant()).Where(t => t.Length > 0).ToList();
+                string[] optionFields = ["Option1", "Option2", "Option3", "Option4"];
+                var texts = optionFields.Select(Cell).ToArray();
+                var answer = Cell("Answer");
+                var correctIndex = AnswerIndex(answer, texts);
+                if (answer.Length > 0 && correctIndex < 0)
+                    Error("Answer", "Answer must be a, b, c or d (or 1 to 4, or the exact text of one option).");
+
+                var options = texts.Select((t, i) => (Text: t, IsCorrect: i == correctIndex)).ToList();
                 for (var i = 0; i < 4; i++)
                     for (var j = 0; j < i; j++)
                         if (options[i].Text.Length > 0 && options[i].Text.Equals(options[j].Text, StringComparison.OrdinalIgnoreCase))
-                            Error($"Option{QuestionBankEndpoints.Labels[i]}", $"Option {QuestionBankEndpoints.Labels[i]} duplicates option {QuestionBankEndpoints.Labels[j]}.");
+                            Error(optionFields[i], $"Option{i + 1} duplicates option{j + 1}.");
                 if (options.Any(o => o.Text.Length > 2000)) Error(null, "An option is longer than 2,000 characters.");
 
                 var statusText = Cell("Status");
@@ -113,9 +181,10 @@ public static class QuestionImport
                 if (statusText.Length > 0 && !Enum.TryParse(statusText, true, out status)) Error("Status", "Status must be Active or Retired.");
 
                 if (errors.Count == before && section is not null)
-                    rows.Add(new Row(r, section, language, setCode, qno, sheet.Cell(r, header["QuestionText"]).GetString().Trim(), options, status));
+                    rows.Add(new Row(r, section, language, setCode, qno, sheet.Cell(r, column["Text"]).GetString().Trim(), options, status));
             }
         }
+
 
         // Rules across rows and against the database.
         var existingSets = await db.QuestionSets.AsNoTracking().ToListAsync(ct);
@@ -127,9 +196,9 @@ public static class QuestionImport
             foreach (var r in group)
             {
                 if (keys.Count > 1)
-                    errors.Add(new ImportError(r.RowNo, "SetCode", $"Set code {r.SetCode} is used for more than one section or language in this file."));
+                    errors.Add(new ImportError(r.RowNo, "Set no", $"Set {r.SetCode} is used for more than one question type or language in this file."));
                 else if (inDb.Count > 0 && !inDb.Any(s => s.SectionId == r.Section.Id && s.LanguageId == r.Language?.Id))
-                    errors.Add(new ImportError(r.RowNo, "SetCode", $"Set code {r.SetCode} already belongs to another section or language."));
+                    errors.Add(new ImportError(r.RowNo, "Set no", $"Set code {r.SetCode} already belongs to another section or language."));
             }
         }
         foreach (var set in rows.GroupBy(r => r.SetKey))
@@ -137,13 +206,13 @@ public static class QuestionImport
             if (set.Select(r => r.Status).Distinct().Count() > 1)
                 foreach (var r in set) errors.Add(new ImportError(r.RowNo, "Status", $"Rows for set {r.SetCode} have different statuses."));
             foreach (var dup in set.GroupBy(r => r.QuestionNo).Where(g => g.Count() > 1).SelectMany(g => g.Skip(1)))
-                errors.Add(new ImportError(dup.RowNo, "QuestionNo", $"Question number {dup.QuestionNo} appears more than once for set {dup.SetCode}."));
+                errors.Add(new ImportError(dup.RowNo, "Question no", $"Question {SetCodes.Question(dup.SetCode, dup.QuestionNo)} appears more than once in this file."));
 
             var existing = existingSets.FirstOrDefault(s => s.SectionId == set.Key.Item1 && s.LanguageId == set.Key.Item2 && s.SetCode == set.Key.Item3);
             if (existing is null) continue;
             var used = await db.Questions.Where(q => q.QuestionSetId == existing.Id).Select(q => q.QuestionNo).ToListAsync(ct);
             foreach (var r in set.Where(r => used.Contains(r.QuestionNo)))
-                errors.Add(new ImportError(r.RowNo, "QuestionNo", $"Question number {r.QuestionNo} is already used in set {r.SetCode}."));
+                errors.Add(new ImportError(r.RowNo, "Question no", $"Question {SetCodes.Question(r.SetCode, r.QuestionNo)} already exists. Use the next free question no."));
         }
 
         var rowCount = rows.Count + errors.Select(e => e.Row).Distinct().Count(row => rows.All(r => r.RowNo != row));
@@ -186,6 +255,21 @@ public static class QuestionImport
     private static ImportReport Report(string name, int rows, List<ImportError> errors, List<string> sets, bool committed) =>
         new(name, rows, errors.Count == 0, committed, errors, sets);
 
+    /// <summary>
+    /// Which option is correct: a letter (a–d), a number (1–4), "option3", or the exact text of one option.
+    /// A letter or number wins over text, so options that are themselves "a".."d" still read as letters. -1 if none.
+    /// </summary>
+    private static int AnswerIndex(string answer, string[] options)
+    {
+        var a = Key(answer);
+        if (a.Length == 0) return -1;
+        if (a.StartsWith("option")) a = a["option".Length..];
+        if (a.Length == 1 && a[0] is >= 'a' and <= 'd') return a[0] - 'a';
+        if (a.Length == 1 && a[0] is >= '1' and <= '4') return a[0] - '1';
+        var byText = options.Select((t, i) => (t, i)).Where(x => x.t.Length > 0 && x.t.Equals(answer.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        return byText.Count == 1 ? byText[0].i : -1;
+    }
+
     /// <summary>The downloadable template (FR-29).</summary>
     public static IResult Template()
     {
@@ -194,8 +278,9 @@ public static class QuestionImport
         for (var i = 0; i < Columns.Length; i++) sheet.Cell(1, i + 1).Value = Columns[i];
         object[][] samples =
         [
-            ["SQL", "", "S2", 1, "Which clause filters groups after aggregation?", "WHERE", "HAVING", "GROUP BY", "ORDER BY", "B", "Active"],
-            ["TECH", "JAVA", "TJ2", 1, "What does this print?\n```\nSystem.out.println(10 / 4);\n```", "2.5", "2", "3", "2.0", "B", "Active"],
+            ["technical", "java", 1, 1, "What does this print?\n```\nSystem.out.println(10 / 4);\n```", "2.5", "2", "3", "2.0", "b"],
+            ["aptitude", "", 1, 1, "A train covers 60 km in 45 minutes. What is its speed in km/h?", "75", "80", "90", "45", "b"],
+            ["sql", "", 1, 1, "Which clause filters groups after aggregation?", "WHERE", "HAVING", "GROUP BY", "ORDER BY", "b"],
         ];
         for (var r = 0; r < samples.Length; r++)
             for (var c = 0; c < samples[r].Length; c++)
@@ -203,27 +288,32 @@ public static class QuestionImport
         var head = sheet.Range(1, 1, 1, Columns.Length);
         head.Style.Font.Bold = true;
         head.Style.Fill.BackgroundColor = XLColor.FromHtml("#E6EEFA");
+        sheet.Column(1).Width = 16;
+        sheet.Column(2).Width = 24;
+        sheet.Columns(3, 4).Width = 12;
         sheet.Column(5).Width = 60;
         sheet.Column(5).Style.Alignment.WrapText = true;
         sheet.Columns(6, 9).Width = 18;
+        sheet.Column(10).Width = 10;
         sheet.SheetView.FreezeRows(1);
 
         var help = book.AddWorksheet("Instructions");
         string[] lines =
         [
             "One row per question. Delete the sample rows before importing.",
-            "Section: TECH, SQL or APT (or Technical, SQL, Aptitude).",
-            "Language: JAVA, PY, JS, C or CPP. Only for TECH; leave blank for SQL and APT.",
-            "SetCode: the set's display code, e.g. TJ2. A set code belongs to one section and language.",
-            "QuestionNo: unique within the set.",
-            "QuestionText: line breaks are kept. Put code between lines of three backticks (```).",
-            "OptionA to OptionD: four different answers.",
-            "Correct: the letter of the one correct option (A, B, C or D).",
-            "Status: Active or Retired (applies to a new set; blank means Active).",
+            "Question type: technical, aptitude or sql.",
+            "Language (if technical): c, cpp, jscript, java or python. Leave blank for aptitude and sql.",
+            "Set no: 1, 2, 3 … The app makes the set code from it: java set 1 is JS1, python set 2 is PS2.",
+            "   Codes: java J, python P, jscript JSC, c C, cpp CPP, sql SQL, aptitude APT, followed by S and the set no.",
+            "   A set that already exists gets the new questions added; otherwise a new set is created.",
+            "Question no: unique within the set. Each question gets a code such as JS1Q1 (set JS1, question 1).",
+            "Question: line breaks are kept. Put code between lines of three backticks (```).",
+            "Option1 to Option4: four different answers.",
+            "Answer: the correct option as a, b, c or d (1 to 4, or the exact option text, also work).",
             "Nothing is imported unless every row passes these checks.",
         ];
         for (var i = 0; i < lines.Length; i++) help.Cell(i + 1, 1).Value = lines[i];
-        help.Column(1).Width = 100;
+        help.Column(1).Width = 110;
 
         var ms = new MemoryStream();
         book.SaveAs(ms);

@@ -63,6 +63,9 @@ Candidate report: "Candidate report" on an attempt (Admin) downloads a one-page 
 
 ## Sharing a test link from VS Code
 
+For the full step-by-step guide (start order, checks, stopping and troubleshooting), see
+[docs/hosting.md](docs/hosting.md).
+
 Testers can use the app running on this PC through a VS Code forwarded port (a dev tunnel). Only the frontend
 port is shared: it passes `/api` calls to the API, so the API and the database stay private.
 

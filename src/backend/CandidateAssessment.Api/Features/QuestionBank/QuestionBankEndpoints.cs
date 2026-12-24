@@ -54,10 +54,17 @@ public static class QuestionBankEndpoints
             language = await db.Languages.FirstOrDefaultAsync(l => l.Code == (body.LanguageCode ?? "").ToUpper(), ct)
                 ?? throw ApiException.BadRequest($"{section.Name} sets need a language.");
         }
-        var code = (body.SetCode ?? "").Trim().ToUpperInvariant();
-        if (code.Length is 0 or > 20) throw ApiException.BadRequest("Enter a set code of up to 20 characters.");
-        // Checked here as well as by the unique index, which SQL Server filters to rows with a language.
         var languageId = language?.Id;
+        var code = (body.SetCode ?? "").Trim().ToUpperInvariant();
+        if (code.Length == 0)
+        {
+            // The app names the set: next free number for this section/language, e.g. JS2.
+            var prefix = SetCodes.Prefix(section.Code, language?.Code);
+            var used = await db.QuestionSets.Where(s => s.SectionId == section.Id && s.LanguageId == languageId).Select(s => s.SetCode).ToListAsync(ct);
+            code = SetCodes.For(section.Code, language?.Code, SetCodes.NextNumber(prefix, used));
+        }
+        if (code.Length > 20) throw ApiException.BadRequest("Set codes are up to 20 characters.");
+        // Checked here as well as by the unique index, which SQL Server filters to rows with a language.
         if (await db.QuestionSets.AnyAsync(s => s.SectionId == section.Id && s.LanguageId == languageId && s.SetCode == code, ct))
             throw ApiException.Conflict("A set with this code already exists for this section and language.");
 

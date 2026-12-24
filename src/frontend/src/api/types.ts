@@ -80,6 +80,7 @@ export interface StaffProfile {
 export interface StaffCandidateProfile {
   id: number; name: string; phone: string; email: string | null; registeredAt: string; registeredBy: string;
   isLocked: boolean; lockedUntil: string | null; failedSignIns: number; attempts: CandidateRow[];
+  referral: ReferralSource | null; referredBy: string | null; cv: CandidateCv | null;
 }
 
 export interface StaffAccount { id: number; username: string; displayName: string; roles: StaffRole[]; isActive: boolean; createdAt: string; isLocked: boolean }
@@ -121,7 +122,13 @@ export interface CandidateFilters {
   minScore?: number;
 }
 
-export interface RegisterCandidate { name: string; phone: string; email?: string }
+/** How the candidate heard about the opening. */
+export type ReferralSource = "EmployeeReferral" | "JobPortal" | "CompanyWebsite" | "LinkedIn" | "CampusDrive" | "Consultancy" | "WalkIn" | "Other";
+
+export interface RegisterCandidate { name: string; phone: string; email?: string; referral?: ReferralSource; referredBy?: string }
+
+/** The CV on file for a candidate. The file itself is downloaded separately. */
+export interface CandidateCv { fileName: string; sizeBytes: number; uploadedAt: string }
 
 /** Returned once when a code is issued. The code is never retrievable again. */
 export interface IssuedCode { candidateId: number; attemptId: number; accessCode: string; expiresAt: string }

@@ -19,7 +19,7 @@ public record SectionScoreDto(int Score, int MaxScore, string? LanguageName);
 public record CandidateRowDto(long CandidateId, long AttemptId, int AttemptNo, string Name, string Phone, string? Email,
     AttemptStatus Status, DateTime RegisteredAt, DateTime CodeExpiresAt, IReadOnlyDictionary<string, SectionScoreDto> Scores,
     bool Flagged, int ResumeCount, IReadOnlyList<FeedbackOutcome?> RoundOutcomes);
-public record RegisterCandidate(string? Name, string? Phone, string? Email);
+public record RegisterCandidate(string? Name, string? Phone, string? Email, ReferralSource? Referral = null, string? ReferredBy = null);
 public record IssuedCodeDto(long CandidateId, long AttemptId, string AccessCode, DateTime ExpiresAt);
 public record SettingsDto(int SectionTimeLimitMinutes, int MinQuestionsPerSet, int TabSwitchFlagThreshold, bool AllowSkipping,
     int AllowedResumes, int AccessCodeExpiryHours);
@@ -115,12 +115,15 @@ public static class CandidatesEndpoints
     {
         var staffId = http.RequireStaffId();
         var now = clock.GetUtcNow().UtcDateTime;
-        var (name, phone, email) = ValidDetails(body);
+        var (name, phone, email, referral, referredBy) = ValidDetails(body);
         if (await db.Candidates.AnyAsync(c => c.Phone == phone, ct))
             throw ApiException.Conflict("A candidate with this phone number is already registered.");
 
         var code = codes.Generate();
-        var candidate = new Candidate { Name = name, Phone = phone, Email = email, CreatedById = staffId, CreatedAt = now };
+        var candidate = new Candidate
+        {
+            Name = name, Phone = phone, Email = email, Referral = referral, ReferredBy = referredBy, CreatedById = staffId, CreatedAt = now,
+        };
         var attempt = new Attempt
         {
             Candidate = candidate,
@@ -133,7 +136,8 @@ public static class CandidatesEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
-        audit.Record("Register", "Candidate", candidate.Id, null, new { candidate.Name, Phone = Mask(phone), candidate.Email, AttemptId = attempt.Id });
+        audit.Record("Register", "Candidate", candidate.Id, null,
+            new { candidate.Name, Phone = Mask(phone), candidate.Email, candidate.Referral, candidate.ReferredBy, AttemptId = attempt.Id });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -148,25 +152,30 @@ public static class CandidatesEndpoints
         CancellationToken ct)
     {
         var c = await db.Candidates.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw ApiException.NotFound("Candidate not found.");
-        var (name, phone, email) = ValidDetails(body);
+        var (name, phone, email, referral, referredBy) = ValidDetails(body);
         if (phone != c.Phone && await db.Candidates.AnyAsync(x => x.Phone == phone && x.Id != id, ct))
             throw ApiException.Conflict("Another candidate is already registered with this phone number.");
 
-        if (name != c.Name || phone != c.Phone || email != c.Email)
+        if (name != c.Name || phone != c.Phone || email != c.Email || referral != c.Referral || referredBy != c.ReferredBy)
         {
             audit.Record("EditCandidate", "Candidate", c.Id,
-                new { c.Name, Phone = Mask(c.Phone), c.Email },
-                new { Name = name, Phone = Mask(phone), Email = email });
+                new { c.Name, Phone = Mask(c.Phone), c.Email, c.Referral, c.ReferredBy },
+                new { Name = name, Phone = Mask(phone), Email = email, Referral = referral, ReferredBy = referredBy });
             c.Name = name;
             c.Phone = phone;
             c.Email = email;
+            c.Referral = referral;
+            c.ReferredBy = referredBy;
             await db.SaveChangesAsync(ct);
         }
         return new CandidateInfo(c.Id, c.Name, c.Phone, c.Email);
     }
 
-    /// <summary>The same rules for registering and editing: name 1-100 characters, a valid Indian mobile, optional email.</summary>
-    private static (string Name, string Phone, string? Email) ValidDetails(RegisterCandidate body)
+    /// <summary>
+    /// The same rules for registering and editing: name 1-100 characters, a valid Indian mobile, optional email,
+    /// optional referral mode and referrer (up to 100 characters).
+    /// </summary>
+    private static (string Name, string Phone, string? Email, ReferralSource? Referral, string? ReferredBy) ValidDetails(RegisterCandidate body)
     {
         var name = body.Name?.Trim() ?? "";
         var phone = PhoneNumber.Normalize(body.Phone);
@@ -175,7 +184,12 @@ public static class CandidatesEndpoints
         if (!PhoneNumber.IsValid(phone)) throw ApiException.BadRequest("Phone number must be 10 digits and start with 6, 7, 8 or 9.");
         if (email is not null && (email.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(email, out _)))
             throw ApiException.BadRequest("Enter a valid email address or leave it blank.");
-        return (name, phone, email);
+        if (body.Referral is { } r && !Enum.IsDefined(r)) throw ApiException.BadRequest("Choose a referral mode from the list.");
+        var referredBy = string.IsNullOrWhiteSpace(body.ReferredBy) ? null : body.ReferredBy.Trim();
+        if (referredBy?.Length > 100) throw ApiException.BadRequest("Referred by is longer than 100 characters.");
+        // A referrer only makes sense with a referral mode.
+        if (body.Referral is null) referredBy = null;
+        return (name, phone, email, body.Referral, referredBy);
     }
 
     /// <summary>Phone numbers are personal data: the audit log keeps only the last four digits.</summary>

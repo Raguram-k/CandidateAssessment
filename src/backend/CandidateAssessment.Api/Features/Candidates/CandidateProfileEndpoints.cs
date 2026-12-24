@@ -12,7 +12,8 @@ namespace CandidateAssessment.Api.Features.Candidates;
 
 /// <summary>Staff view of one person: contact details and every attempt they have made, newest first.</summary>
 public record StaffCandidateProfileDto(long Id, string Name, string Phone, string? Email, DateTime RegisteredAt, string RegisteredBy,
-    bool IsLocked, DateTime? LockedUntil, int FailedSignIns, IReadOnlyList<CandidateRowDto> Attempts);
+    bool IsLocked, DateTime? LockedUntil, int FailedSignIns, IReadOnlyList<CandidateRowDto> Attempts,
+    ReferralSource? Referral, string? ReferredBy, CandidateCvDto? Cv);
 
 /// <summary>The candidate's own view. Read-only and without scores (results are for the recruitment team).</summary>
 public record CandidateOwnProfileDto(string Name, string PhoneMasked, string? EmailMasked, int AttemptNo, AttemptStatus Status,
@@ -42,7 +43,8 @@ public static class CandidateProfileEndpoints
         var locked = c.Lockout.IsLocked(now);
         return new StaffCandidateProfileDto(c.Id, c.Name, c.Phone, c.Email, c.CreatedAt, registeredBy ?? "Unknown",
             locked, locked ? c.Lockout.LockedUntil : null, locked ? 0 : c.Lockout.FailedCount,
-            attempts.OrderByDescending(a => a.AttemptNo).ToList());
+            attempts.OrderByDescending(a => a.AttemptNo).ToList(),
+            c.Referral, c.ReferredBy, await CandidateCvEndpoints.InfoAsync(db, c.Id, ct));
     }
 
     /// <summary>

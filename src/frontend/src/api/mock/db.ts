@@ -1,6 +1,7 @@
 // In-browser sample database for the mock API. Kept in localStorage so refreshes behave like the
 // real server (stored shuffle, running clock). All names and phone numbers are invented.
 import type {
+  ReferralSource, CandidateCv,
   AttemptStatus, AuditEntry, FeedbackOutcome, ProctorEvent, SectionCloseReason, SectionCode, Settings, SetStatus,
   StaffRole,
 } from '../types';
@@ -24,7 +25,10 @@ export interface DbAttempt {
   accessCode: string; codeExpiresAt: string; createdAt: string; resumeCount: number; instructionsAccepted: boolean;
   feedback: DbFeedback[]; statusChanges: DbStatusChange[];
 }
-export interface DbCandidate { id: number; name: string; phone: string; email?: string; createdAt: string; createdBy: string }
+export interface DbCandidate {
+  id: number; name: string; phone: string; email?: string; createdAt: string; createdBy: string;
+  referral?: ReferralSource; referredBy?: string; cv?: CandidateCv;
+}
 export interface SignInFailures { count: number; until?: number }
 export interface DbStaff {
   username: string; displayName: string; roles: StaffRole[]; isActive?: boolean;

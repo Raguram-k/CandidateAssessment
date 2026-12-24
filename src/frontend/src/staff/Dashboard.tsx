@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { staffApi } from '../api';
 import { ErrorAlert, Loading, fmtDate, statusLabel, useLoad } from '../components/ui';
 import { ReadinessWarning } from './ReadinessWarning';
-import { useStaff } from './StaffApp';
+import { hasRole, useStaff } from './StaffApp';
 import type { AttemptStatus } from '../api/types';
+import HeroArt from './HeroArt';
 import './dashboard.css';
 
 /** Colour for each status in the donut and its legend (CSS variables, so both themes work). */
@@ -39,13 +40,6 @@ export default function Dashboard() {
   const thisWeek = weeks.at(-1)?.count ?? 0;
   const firstName = user.displayName.split(/[\s(]/)[0] || user.displayName;
 
-  const summary = total === 0
-    ? 'No candidates yet. Register one from the Candidates page to get started.'
-    : [
-      waiting > 0 && `${waiting} waiting to start`,
-      testing > 0 && `${testing} testing right now`,
-      `${completed} completed`,
-    ].filter(Boolean).join(' · ');
 
   return (
     <div className="dash">
@@ -54,13 +48,23 @@ export default function Dashboard() {
         <div className="dash-hero-text">
           <p className="dash-hero-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           <h1 id="dash-title">{greeting()}, {firstName}</h1>
-          <p className="dash-hero-sub">{summary}</p>
+          {total === 0
+            ? <p className="dash-hero-sub">No candidates yet. Register one from the Candidates page to get started.</p>
+            : (
+              <ul className="hero-chips" aria-label="Today at a glance">
+                <li><ClockGlyph /><b>{waiting}</b> waiting to start</li>
+                <li><PulseGlyph /><b>{testing}</b> testing now</li>
+                <li><CheckGlyph /><b>{completed}</b> completed</li>
+              </ul>
+            )}
         </div>
-        <div className="dash-hero-actions">
-          <Link to="/staff/candidates" className="dash-hero-btn primary">View candidates</Link>
-          <Link to="/staff/results" className="dash-hero-btn">Results report</Link>
-        </div>
+        <Link to="/staff/candidates" className="hero-card-btn"><UsersGlyph />View candidates</Link>
       </section>
+
+      <div className="dash-actions dash-rise" style={{ animationDelay: '0.04s' }}>
+        <Link to="/staff/results" className="dash-action"><BarsGlyph />Results report</Link>
+        {hasRole(user, 'QuestionAuthor') && <Link to="/staff/questions" className="dash-action"><LayersGlyph />Question bank</Link>}
+      </div>
 
       <ReadinessWarning />
 
@@ -74,15 +78,15 @@ export default function Dashboard() {
       </div>
 
       <div className="dash-grid">
-        <Panel title="Candidates registered per week" hint="Last 10 weeks" className="span-2" delay={4}>
+        <Panel icon={<BarsGlyph />} title="Candidates registered per week" hint="Last 10 weeks" className="span-2" delay={4}>
           {weeks.length === 0 ? <Empty text="No registrations yet." /> : <WeekChart weeks={weeks} />}
         </Panel>
 
-        <Panel title="Attempt status" delay={5}>
+        <Panel icon={<DonutGlyph />} title="Attempt status" delay={5}>
           {total === 0 ? <Empty text="No attempts yet." /> : <StatusDonut counts={sc} total={total} />}
         </Panel>
 
-        <Panel title="Pass-through" hint="Share of registered candidates" delay={6}>
+        <Panel icon={<FunnelGlyph />} title="Pass-through" hint="Share of registered candidates" delay={6}>
           <div className="funnel">
             {data.passThrough.map((p, i) => {
               const base = data.passThrough[0]?.count ?? 0;
@@ -96,7 +100,7 @@ export default function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Average score by section" className="span-2" delay={7}>
+        <Panel icon={<TargetGlyph />} title="Average score by section" className="span-2" delay={7}>
           <div className="rings">
             {data.averageBySection.map((s) => (
               <Ring key={s.section} label={s.section} value={s.attempts ? s.average : null} max={s.maxScore} attempts={s.attempts} />
@@ -105,7 +109,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <Panel title="Average score by question set" hint="Sets that score far from the others may be too hard or too easy." delay={8} flush>
+      <Panel icon={<LayersGlyph />} title="Average score by question set" hint="Sets that score far from the others may be too hard or too easy." delay={8} flush>
         {data.averageBySet.length === 0 ? <Empty text="No sections taken yet." /> : (
           <div className="table-wrap">
             <table className="table dash-table">
@@ -130,12 +134,12 @@ export default function Dashboard() {
   );
 }
 
-function Panel({ title, hint, className = '', delay = 0, flush, children }: {
-  title: string; hint?: string; className?: string; delay?: number; flush?: boolean; children: ReactNode;
+function Panel({ icon, title, hint, className = '', delay = 0, flush, children }: {
+  icon?: ReactNode; title: string; hint?: string; className?: string; delay?: number; flush?: boolean; children: ReactNode;
 }) {
   return (
     <section className={`card dash-card dash-rise ${className}`} style={{ animationDelay: `${delay * 0.05}s` }}>
-      <div className="card-header"><h3>{title}</h3>{hint && <span className="small muted">{hint}</span>}</div>
+      <div className="card-header"><h3 className="panel-title">{icon && <span className="panel-icon" aria-hidden="true">{icon}</span>}{title}</h3>{hint && <span className="small muted">{hint}</span>}</div>
       {flush ? children : <div className="card-body">{children}</div>}
     </section>
   );
@@ -150,12 +154,13 @@ function Kpi({ tone, icon, label, value, sub, delay, live, meter }: {
 }) {
   return (
     <div className={`card kpi kpi-${tone} dash-rise`} style={{ animationDelay: `${delay * 0.05}s` }}>
-      <div className="kpi-top">
+      <div className="kpi-row">
         <span className="kpi-icon" aria-hidden="true">{icon}</span>
-        {live && <span className="kpi-live"><span className="kpi-dot" />Live</span>}
+        <div className="kpi-main">
+          <div className="kpi-label">{label}{live && <span className="kpi-live"><span className="kpi-dot" />Live</span>}</div>
+          <div className="kpi-value">{value}</div>
+        </div>
       </div>
-      <div className="kpi-value">{value}</div>
-      <div className="kpi-label">{label}</div>
       {sub && <div className="kpi-sub">{sub}</div>}
       {meter !== undefined && <div className="kpi-meter" aria-hidden="true"><span style={{ width: `${meter}%` }} /></div>}
     </div>
@@ -244,21 +249,6 @@ function Ring({ label, value, max, attempts }: { label: string; value: number | 
   );
 }
 
-/** Soft circles and a wave behind the welcome text. Decorative only. */
-function HeroArt() {
-  return (
-    <svg className="dash-hero-art" viewBox="0 0 600 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
-      <circle cx="520" cy="30" r="110" fill="rgb(255 255 255 / 10%)" />
-      <circle cx="600" cy="170" r="90" fill="rgb(255 255 255 / 8%)" />
-      <circle cx="400" cy="200" r="60" fill="rgb(255 255 255 / 6%)" />
-      <path d="M0 160 C 120 120, 240 200, 360 150 S 560 110, 600 140 L 600 200 L 0 200 Z" fill="rgb(255 255 255 / 7%)" />
-      <g fill="rgb(255 255 255 / 22%)">
-        {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={300 + (i % 6) * 16} cy={30 + Math.floor(i / 6) * 16} r="1.6" />)}
-      </g>
-    </svg>
-  );
-}
-
 const Glyph = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 );
@@ -266,3 +256,8 @@ const UsersGlyph = () => <Glyph><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20
 const ClockGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Glyph>;
 const PulseGlyph = () => <Glyph><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></Glyph>;
 const CheckGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.7 2.7L16.5 9.5" /></Glyph>;
+const BarsGlyph = () => <Glyph><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Glyph>;
+const DonutGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 3v5M21 12h-5" /></Glyph>;
+const FunnelGlyph = () => <Glyph><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" /></Glyph>;
+const TargetGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></Glyph>;
+const LayersGlyph = () => <Glyph><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></Glyph>;

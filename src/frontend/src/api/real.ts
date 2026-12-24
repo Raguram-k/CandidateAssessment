@@ -76,5 +76,12 @@ export const realStaffApi: StaffApi = {
   getReadiness: () => api('/staff/readiness'),
   getCandidate: (candidateId) => api(`/staff/candidates/${candidateId}`),
   unlockCandidate: (candidateId) => api(`/staff/candidates/${candidateId}/unlock`, { method: 'POST' }),
+  uploadCandidateCv: (candidateId, file) => {
+    const body = new FormData();
+    body.append('file', file);
+    return api(`/staff/candidates/${candidateId}/cv`, { method: 'POST', body });
+  },
+  downloadCandidateCv: (candidateId, fileName) => download(`/staff/candidates/${candidateId}/cv`, fileName, '*/*'),
+  deleteCandidateCv: (candidateId) => api(`/staff/candidates/${candidateId}/cv`, { method: 'DELETE' }),
   updateProfile: (displayName) => api('/staff/profile', { method: 'PUT', body: JSON.stringify({ displayName }) }),
 };

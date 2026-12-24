@@ -6,10 +6,15 @@ import { statusLabel } from '../components/ui';
 const STATUSES: AttemptStatus[] = ['Invited', 'InProgress', 'Completed', 'Blocked', 'Expired', 'Malpractice'];
 
 /** FR-21 filters: name/phone, status, date range, language, proctoring flag, minimum total score. */
-export function FilterBar({ value, onChange, showScore }: { value: CandidateFilters; onChange: (f: CandidateFilters) => void; showScore?: boolean }) {
+/** hideStatus: the page has its own status chips, so the Status dropdown would be a second copy of the same filter. */
+export function FilterBar({ value, onChange, showScore, hideStatus }: {
+  value: CandidateFilters; onChange: (f: CandidateFilters) => void; showScore?: boolean; hideStatus?: boolean;
+}) {
   const [q, setQ] = useState(value.q ?? '');
   const [languages, setLanguages] = useState<Language[]>([]);
   useEffect(() => { staffApi.languages().then(setLanguages, () => undefined); }, []);
+  // Follow changes made outside the box (a "Clear filters" link), so the debounce below doesn't put old text back.
+  useEffect(() => { setQ(value.q ?? ''); }, [value.q]);
   // Debounce the text search.
   useEffect(() => {
     const t = setTimeout(() => { if ((value.q ?? '') !== q) onChange({ ...value, q }); }, 300);
@@ -20,17 +25,20 @@ export function FilterBar({ value, onChange, showScore }: { value: CandidateFilt
 
   return (
     <div className="filters" role="search">
-      <div className="field grow">
+      <div className="field filter-search">
         <label htmlFor="f-q">Name or phone</label>
-        <input id="f-q" className="input" type="search" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span className="filter-search-box">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="f-q" className="input" type="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+        </span>
       </div>
-      <div className="field">
+      {!hideStatus && <div className="field">
         <label htmlFor="f-status">Status</label>
         <select id="f-status" className="input" value={value.status ?? ''} onChange={(e) => set({ status: e.target.value as AttemptStatus | '' })}>
           <option value="">All</option>
           {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
-      </div>
+      </div>}
       <div className="field">
         <label htmlFor="f-from">Registered from</label>
         <input id="f-from" className="input" type="date" value={value.from ?? ''} onChange={(e) => set({ from: e.target.value })} />
@@ -67,7 +75,7 @@ export function ScoreCell({ s, showLanguage }: { s?: SectionScore; showLanguage?
   const pct = s.maxScore ? Math.round((s.score / s.maxScore) * 100) : 0;
   return (
     <span className="score" title={`${pct}%`}>
-      {s.score}<small>/{s.maxScore}</small>
+      <span className="score-num">{s.score}<small>/{s.maxScore}</small></span>
       <span className="score-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
       {showLanguage && s.languageName && <div className="small muted">{s.languageName}</div>}
     </span>

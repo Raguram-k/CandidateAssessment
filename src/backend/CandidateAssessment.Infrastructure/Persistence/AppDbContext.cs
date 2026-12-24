@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
     public DbSet<StaffUserRole> StaffUserRoles => Set<StaffUserRole>();
     public DbSet<Candidate> Candidates => Set<Candidate>();
+    public DbSet<CandidateCv> CandidateCvs => Set<CandidateCv>();
     public DbSet<Attempt> Attempts => Set<Attempt>();
     public DbSet<Section> Sections => Set<Section>();
     public DbSet<Language> Languages => Set<Language>();
@@ -41,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         c.Properties<SetStatus>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<ProctorEventType>().HaveConversion<string>().HaveMaxLength(30);
         c.Properties<FeedbackOutcome>().HaveConversion<string>().HaveMaxLength(20);
+        c.Properties<ReferralSource>().HaveConversion<string>().HaveMaxLength(30);
     }
 
     protected override void OnModelCreating(ModelBuilder b)

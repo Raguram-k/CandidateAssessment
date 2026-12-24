@@ -1,10 +1,11 @@
 // Staff portal: candidates, question bank, results, feedback, reports, audit.
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { StaffRole, StaffUser } from '../api/types';
 import { Loading, MockBanner } from '../components/ui';
-import { ThemeToggle } from '../components/theme';
+import { BrandBadge, DEFAULT_BRAND_NAME, useBrandName } from '../components/brand';
+import TopBar from './TopBar';
 import { AuditLogIcon, CandidatesIcon, DashboardIcon, QuestionBankIcon, ResultsIcon, StaffAccountsIcon } from '../components/icons';
 import StaffSignIn from './StaffSignIn';
 import Dashboard from './Dashboard';
@@ -55,35 +56,45 @@ function RequireRole({ roles, children }: { roles: StaffRole[]; children: ReactN
 function Layout() {
   const { user, setUser } = useSession();
   const navigate = useNavigate();
+  const brandName = useBrandName();
+  const location = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState({ top: 0, height: 0, ready: false });
+  // The white highlight glides to the selected menu item.
+  useLayoutEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('.nav-item.active');
+    setPill((p) => (el ? { ...p, top: el.offsetTop, height: el.offsetHeight } : { ...p, height: 0 }));
+  }, [location.pathname]);
+  // Turn the glide on only after the first placement, so the page doesn't open with a slide.
+  useEffect(() => { const f = requestAnimationFrame(() => setPill((p) => ({ ...p, ready: true }))); return () => cancelAnimationFrame(f); }, []);
   if (!user) return <Navigate to="/staff/sign-in" replace />;
+  const visible = NAV.filter((n) => hasRole(user, ...n.roles));
+  const signOut = async () => { await staffApi.signOut(); setUser(null); navigate('/staff/sign-in'); };
   return (
     <div className="staff-shell">
       <a href="#main" className="skip-link">Skip to content</a>
       <aside className="staff-sidebar">
-        <div className="staff-brand"><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span><ThemeToggle className="on-dark" /></div>
-        <nav aria-label="Main">
-          {NAV.filter((n) => hasRole(user, ...n.roles)).map((n) => (
+        <div className="side-brand">
+          <BrandBadge />
+          <div className="side-brand-text">
+            <span className="side-brand-name">{brandName ?? DEFAULT_BRAND_NAME}</span>
+            <span className="side-brand-user">Signed in as <b>{user.displayName}</b></span>
+          </div>
+        </div>
+        <nav aria-label="Main" ref={navRef}>
+          <span className={`nav-indicator${pill.ready ? ' ready' : ''}`} aria-hidden="true"
+            style={{ transform: `translateY(${pill.top}px)`, height: pill.height, opacity: pill.height ? 1 : 0 }} />
+          {visible.map((n) => (
             <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <span className="nav-icon" aria-hidden="true">{n.icon}</span>{n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="staff-user">
-          <NavLink to="/staff/profile" title="My profile" aria-label={`My profile: ${user.displayName}`}
-            className={({ isActive }) => `staff-user-button${isActive ? ' active' : ''}`}>
-            <span className="avatar" aria-hidden="true">{user.displayName.slice(0, 1)}</span>
-            <span className="staff-user-text">
-              <span className="staff-user-name">{user.displayName}</span>
-              <span className="staff-user-role">{user.roles.map((r) => ROLE_LABEL[r]).join(', ')}</span>
-            </span>
-          </NavLink>
-          <button className="btn btn-ghost btn-sm" title="Sign out" onClick={async () => { await staffApi.signOut(); setUser(null); navigate('/staff/sign-in'); }}>
-            Sign out
-          </button>
-        </div>
+        <p className="side-foot">Staff portal · {user.roles.map((r) => ROLE_LABEL[r]).join(', ')}</p>
       </aside>
       <div className="staff-content">
         <MockBanner />
+        <TopBar user={user} onSignOut={signOut} />
         <main id="main" className="staff-main"><Outlet /></main>
       </div>
     </div>

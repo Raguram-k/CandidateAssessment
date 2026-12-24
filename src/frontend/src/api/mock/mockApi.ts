@@ -2,9 +2,10 @@
 // It follows the same rules as the server design so the screens can be exercised end to end.
 import type { CandidateApi, StaffApi } from '../index';
 import { saveBlob } from '../client';
+import { nextSetCode } from '../../staff/setCodes';
 import {
   ApiError, type AttemptDetail, type AttemptStatus, type CandidateFilters, type CandidateRow, type FeedbackOutcome,
-  type IssuedCode, type ProctorEventType, type Question, type SectionCode, type SectionResult,
+  type IssuedCode, type ProctorEventType, type ReferralSource, type Question, type SectionCode, type SectionResult,
 } from '../types';
 import {
   SECTION_NAMES, SECTION_ORDER, accessCode, assignSection, audit, closeSection, getDb, hoursFromNow, newId, save,
@@ -14,6 +15,29 @@ import {
 const delay = (ms = 180 + Math.random() * 200) => new Promise((r) => setTimeout(r, ms));
 const fail = (status: number, message: string): never => { throw new ApiError(status, message); };
 const GRACE_MS = 5000;
+
+// ---------------------------------------------------------------- candidate referral and CV (mirror of CandidateCvEndpoints.cs)
+const REFERRALS: ReferralSource[] = ['EmployeeReferral', 'JobPortal', 'CompanyWebsite', 'LinkedIn', 'CampusDrive', 'Consultancy', 'WalkIn', 'Other'];
+const CV_MAX_BYTES = 5 * 1024 * 1024;
+/** CV files live only in memory in sample mode: they are too big for localStorage. */
+const cvFiles = new Map<number, Blob>();
+
+function referralDetails(input: { referral?: ReferralSource; referredBy?: string }) {
+  if (input.referral && !REFERRALS.includes(input.referral)) fail(400, 'Choose a referral mode from the list.');
+  const referredBy = input.referral ? input.referredBy?.trim() || undefined : undefined;
+  if (referredBy && referredBy.length > 100) fail(400, 'Keep "referred by" to 100 characters.');
+  return { referral: input.referral || undefined, referredBy };
+}
+
+async function cvType(file: File): Promise<string | undefined> {
+  const b = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const ext = file.name.toLowerCase().split('.').pop();
+  const starts = (sig: number[]) => sig.every((x, i) => b[i] === x);
+  if (starts([0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf';
+  if (starts([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) && ext === 'doc') return 'application/msword';
+  if (starts([0x50, 0x4b, 0x03, 0x04]) && ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  return undefined;
+}
 
 // ---------------------------------------------------------------- status rules (mirror of AttemptStatusRules.cs)
 const ALLOWED: Record<AttemptStatus, AttemptStatus[]> = {
@@ -365,6 +389,7 @@ export const mockStaffApi: StaffApi = {
         return { isLocked: locked, lockedUntil: locked ? new Date(f!.until!).toISOString() : null, failedSignIns: locked ? 0 : f?.count ?? 0 };
       })(),
       attempts: search({}).filter((r) => r.candidateId === candidateId).sort((x, y) => y.attemptNo - x.attemptNo),
+      referral: c!.referral ?? null, referredBy: c!.referredBy ?? null, cv: c!.cv ?? null,
     };
   },
 
@@ -378,7 +403,7 @@ export const mockStaffApi: StaffApi = {
     if (!/^[6-9]\d{9}$/.test(phone)) fail(400, 'Phone number must be 10 digits and start with 6, 7, 8 or 9.');
     if (d.candidates.some((c) => c.phone === phone)) fail(409, 'A candidate with this phone number is already registered.');
     if (input.email && !/^\S+@\S+\.\S+$/.test(input.email)) fail(400, 'Enter a valid email address or leave it blank.');
-    const cand = { id: newId(), name, phone, email: input.email?.trim() || undefined, createdAt: new Date().toISOString(), createdBy: u.username };
+    const cand = { id: newId(), name, phone, email: input.email?.trim() || undefined, ...referralDetails(input), createdAt: new Date().toISOString(), createdBy: u.username };
     d.candidates.push(cand);
     const a: DbAttempt = {
       id: newId(), candidateId: cand.id, attemptNo: 1, status: 'Invited', accessCode: '', codeExpiresAt: '',
@@ -387,7 +412,7 @@ export const mockStaffApi: StaffApi = {
     };
     d.attempts.push(a);
     const code = issue(a);
-    audit(u.username, 'Register', 'Candidate', cand.id, undefined, { name, phone: `******${phone.slice(-4)}`, email: cand.email });
+    audit(u.username, 'Register', 'Candidate', cand.id, undefined, { name, phone: `******${phone.slice(-4)}`, email: cand.email, referral: cand.referral, referredBy: cand.referredBy });
     save();
     return code;
   },
@@ -403,6 +428,45 @@ export const mockStaffApi: StaffApi = {
     failures.delete(c!.phone);
   },
 
+  async uploadCandidateCv(candidateId, file) {
+    await delay();
+    const u = requireRole('Admin');
+    const c = getDb().candidates.find((x) => x.id === candidateId);
+    if (!c) fail(404, 'Candidate not found.');
+    if (!file || file.size === 0) fail(400, 'Choose a CV file to upload.');
+    if (file.size > CV_MAX_BYTES) fail(400, 'The CV is larger than 5 MB.');
+    const type = await cvType(file);
+    if (!type) fail(400, 'Upload the CV as a PDF or Word file (.pdf, .doc or .docx).');
+    const previous = c!.cv ? { fileName: c!.cv.fileName, sizeBytes: c!.cv.sizeBytes } : undefined;
+    c!.cv = { fileName: file.name, sizeBytes: file.size, uploadedAt: new Date().toISOString() };
+    cvFiles.set(candidateId, new Blob([file], { type }));
+    audit(u.username, previous ? 'ReplaceCv' : 'UploadCv', 'Candidate', c!.id, previous, { fileName: file.name, sizeBytes: file.size });
+    save();
+    return c!.cv;
+  },
+
+  async downloadCandidateCv(candidateId, fileName) {
+    await delay();
+    requireRole('Admin', 'Interviewer');
+    const c = getDb().candidates.find((x) => x.id === candidateId);
+    if (!c?.cv) fail(404, 'No CV on file.');
+    const blob = cvFiles.get(candidateId);
+    if (!blob) fail(404, 'Sample mode keeps CV files only until the page is reloaded. Upload it again to download it.');
+    saveBlob(blob!, fileName);
+  },
+
+  async deleteCandidateCv(candidateId) {
+    await delay();
+    const u = requireRole('Admin');
+    const c = getDb().candidates.find((x) => x.id === candidateId);
+    if (!c) fail(404, 'Candidate not found.');
+    if (!c!.cv) return;
+    audit(u.username, 'RemoveCv', 'Candidate', c!.id, { fileName: c!.cv.fileName, sizeBytes: c!.cv.sizeBytes }, undefined);
+    delete c!.cv;
+    cvFiles.delete(candidateId);
+    save();
+  },
+
   async updateCandidate(candidateId, input) {
     await delay();
     const u = requireRole('Admin');
@@ -416,11 +480,12 @@ export const mockStaffApi: StaffApi = {
     if (!/^[6-9]\d{9}$/.test(phone)) fail(400, 'Phone number must be 10 digits and start with 6, 7, 8 or 9.');
     if (email && !/^\S+@\S+\.\S+$/.test(email)) fail(400, 'Enter a valid email address or leave it blank.');
     if (d.candidates.some((x) => x.phone === phone && x.id !== candidateId)) fail(409, 'Another candidate is already registered with this phone number.');
-    if (name !== c!.name || phone !== c!.phone || email !== c!.email) {
+    const { referral, referredBy } = referralDetails(input);
+    if (name !== c!.name || phone !== c!.phone || email !== c!.email || referral !== c!.referral || referredBy !== c!.referredBy) {
       audit(u.username, 'EditCandidate', 'Candidate', c!.id,
-        { name: c!.name, phone: `******${c!.phone.slice(-4)}`, email: c!.email },
-        { name, phone: `******${phone.slice(-4)}`, email });
-      Object.assign(c!, { name, phone, email });
+        { name: c!.name, phone: `******${c!.phone.slice(-4)}`, email: c!.email, referral: c!.referral, referredBy: c!.referredBy },
+        { name, phone: `******${phone.slice(-4)}`, email, referral, referredBy });
+      Object.assign(c!, { name, phone, email, referral, referredBy });
       save();
     }
     return { id: c!.id, name: c!.name, phone: c!.phone, email: c!.email ?? null };
@@ -561,10 +626,10 @@ export const mockStaffApi: StaffApi = {
     await delay();
     const u = requireRole('QuestionAuthor');
     const d = getDb();
-    const setCode = input.setCode.trim().toUpperCase();
-    if (!setCode) fail(400, 'Enter a set code.');
     if (input.sectionCode === 'TECH' && !input.languageCode) fail(400, 'Technical sets need a language.');
     const language = input.sectionCode === 'TECH' ? input.languageCode : undefined;
+    const setCode = input.setCode.trim().toUpperCase()
+      || nextSetCode(input.sectionCode, language, d.sets.filter((s) => s.section === input.sectionCode && s.language === language).map((s) => s.setCode));
     if (d.sets.some((s) => s.section === input.sectionCode && s.language === language && s.setCode === setCode)) fail(409, 'A set with this code already exists for this section and language.');
     const s = { id: newId(), section: input.sectionCode, language, setCode, status: 'Active' as const };
     d.sets.push(s);
@@ -623,12 +688,12 @@ export const mockStaffApi: StaffApi = {
     // The mock cannot read Excel; a file name containing "error" shows how a failed validation looks.
     const bad = /error|invalid/i.test(file.name);
     const report = {
-      fileName: file.name, rowCount: 24, valid: !bad, committed: false, setsAffected: ['APT / A3', 'SQL / S2'],
+      fileName: file.name, rowCount: 24, valid: !bad, committed: false, setsAffected: ['Aptitude / APTS2', 'SQL / SQLS2'],
       errors: bad ? [
-        { row: 4, column: 'Correct', message: 'Exactly one option must be marked correct (found 2).' },
-        { row: 9, column: 'Option C', message: 'Option C duplicates option A.' },
-        { row: 15, column: 'SetCode', message: 'Set code TJ1 belongs to Technical/Java, not SQL.' },
-        { row: 21, column: 'QuestionNo', message: 'Question number 7 is already used in set S2.' },
+        { row: 4, column: 'Answer', message: 'Answer must be a, b, c or d (or 1 to 4, or the exact text of one option).' },
+        { row: 9, column: 'Option3', message: 'Option3 duplicates option1.' },
+        { row: 15, column: 'Language', message: 'Unknown language “kotlin”. Use c, cpp, jscript, java or python.' },
+        { row: 21, column: 'Question no', message: 'Question JS1Q7 already exists. Use the next free question no.' },
       ] : [],
     };
     if (commit) {
@@ -641,8 +706,8 @@ export const mockStaffApi: StaffApi = {
   },
 
   async downloadImportTemplate() {
-    const header = ['Section', 'Language', 'SetCode', 'QuestionNo', 'QuestionText', 'OptionA', 'OptionB', 'OptionC', 'OptionD', 'Correct', 'Status'];
-    const sample = ['SQL', '', 'S2', '1', 'Which clause filters groups after aggregation?', 'WHERE', 'HAVING', 'GROUP BY', 'ORDER BY', 'B', 'Active'];
+    const header = ['Question type', 'Language (if technical)', 'Set no', 'Question no', 'Question', 'Option1', 'Option2', 'Option3', 'Option4', 'Answer'];
+    const sample = ['sql', '', '1', '1', 'Which clause filters groups after aggregation?', 'WHERE', 'HAVING', 'GROUP BY', 'ORDER BY', 'b'];
     saveBlob(new Blob([csv([header, sample])], { type: 'text/csv' }), 'question-import-template.csv');
   },
 

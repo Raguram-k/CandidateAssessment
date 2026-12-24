@@ -14,3 +14,6 @@ public enum SetStatus { Active, Retired }
 public enum ProctorEventType { TabHidden, TabVisible, WindowResized, BackNavigation, CopyPaste, FullScreenExit }
 
 public enum FeedbackOutcome { Proceed, Hold, Reject }
+
+/// <summary>How a candidate came to apply (recorded at registration; optional).</summary>
+public enum ReferralSource { EmployeeReferral, JobPortal, CompanyWebsite, LinkedIn, CampusDrive, Consultancy, WalkIn, Other }

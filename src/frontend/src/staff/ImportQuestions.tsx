@@ -53,7 +53,8 @@ export default function ImportQuestions() {
           <input ref={input} type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void check(f); e.target.value = ''; }} />
           <div style={{ fontSize: '1.6rem' }} aria-hidden="true">⬆</div>
           <b>Choose an Excel file</b> or drag it here
-          <div className="small muted">.xlsx, using the template columns</div>
+          <div className="small muted">.xlsx with the columns Question type, Language (if technical), Set no, Question no, Question, Option1–Option4, Answer</div>
+          <div className="small muted">The app makes the set code from the set no (java set 1 = JS1) and each question code (JS1Q1).</div>
           {usingMocks && <div className="small muted" style={{ marginTop: 6 }}>Sample mode: any file passes; a file name containing “error” shows a failed check.</div>}
         </div>
 
