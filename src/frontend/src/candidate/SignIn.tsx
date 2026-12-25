@@ -29,9 +29,16 @@ export default function SignIn() {
 
   return (
     <CandidateShell>
-      <div className="cand-narrow">
-        <div className="card card-pad">
-          <h1>Sign in to your assessment</h1>
+      <div className="cand-narrow signin-glow">
+        <div className="card card-pad signin-glass">
+          <div className="signin-head">
+            <span className="signin-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14.5v2.5" />
+              </svg>
+            </span>
+            <h1>Sign in</h1>
+          </div>
           <p className="muted">Use the mobile number you registered with and the access code from the recruitment team.</p>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           <form onSubmit={submit} noValidate>

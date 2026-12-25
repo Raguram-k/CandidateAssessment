@@ -429,9 +429,9 @@ body {
 .staff-sidebar .brand-logo-caption { color: #5b6b8c; }
 [data-theme="dark"] .staff-sidebar .brand-logo-caption { color: #93a3c8; }
 [data-theme="dark"] .brand-logo-chip { border-color: rgb(255 255 255 / 20%); box-shadow: 0 4px 14px rgb(0 0 0 / 35%); }
-.cand-header .brand-logo-wrap { flex-direction: row; align-items: center; gap: 12px; }
-.cand-header .brand-logo { max-width: 170px; }
-.cand-header .brand-logo-chip { padding: 5px 9px; }
+.cand-header .brand-logo-wrap, .signin-topbar .brand-logo-wrap { flex-direction: row; align-items: center; gap: 12px; }
+.cand-header .brand-logo, .signin-topbar .brand-logo { max-width: 170px; }
+.cand-header .brand-logo-chip, .signin-topbar .brand-logo-chip { padding: 5px 9px; }
 .staff-brand.dark .brand-logo { max-width: 220px; }
 /* Sidebar: logo takes the full width; the theme button sits beside the caption. */
 .staff-sidebar .staff-brand:has(.brand-logo-wrap) { position: relative; }
@@ -500,3 +500,63 @@ body {
   .modal { background: #fff !important; backdrop-filter: none !important; }
   [data-theme="dark"] .modal { background: #0e1b3d !important; }
 }
+
+/* ---------- Sign-in pages (candidate and staff): frosted glass card on a soft blue glow, matching the dialogs ---------- */
+.signin-glow { position: relative; }
+.signin-glow::before, .signin-glow::after { /* glow behind the card so the glass has something to blur */
+  content: ""; position: absolute; z-index: 0; border-radius: 50%; filter: blur(50px); pointer-events: none;
+}
+.signin-glow::before { width: 320px; height: 320px; left: -170px; top: -40px; background: radial-gradient(circle, rgb(79 139 255 / 55%), transparent 70%); }
+.signin-glow::after { width: 300px; height: 300px; right: -170px; top: 180px; background: radial-gradient(circle, rgb(56 189 248 / 45%), transparent 70%); }
+.signin-glow > * { position: relative; z-index: 1; }
+
+@media screen {
+  .card.signin-glass {
+    position: relative; overflow: hidden; border-radius: 20px; padding: 30px 28px 26px;
+    border: 1px solid rgb(255 255 255 / 75%);
+    background:
+      radial-gradient(circle at 100% 0%, rgb(79 139 255 / 20%), transparent 45%),
+      radial-gradient(circle at 0% 100%, rgb(56 189 248 / 14%), transparent 45%),
+      linear-gradient(160deg, rgb(255 255 255 / 82%), rgb(238 244 255 / 66%));
+    backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: 0 30px 70px rgb(10 25 80 / 22%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  }
+  .signin-glass::before { /* gradient strip along the top */
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+    background: linear-gradient(90deg, #0b2163, #1d4ed8, #4f8bff, #38bdf8);
+  }
+  .signin-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .signin-head h1 { margin: 0; font-size: 1.45rem; font-weight: 700; color: #10204a; }
+  .signin-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; flex: none; color: #fff;
+    background: linear-gradient(135deg, #4f8bff, #1d4ed8); box-shadow: 0 8px 18px rgb(29 78 216 / 35%); }
+  .signin-glass > p.muted { margin-bottom: 18px; }
+  .signin-glass .field label { color: #1b2a4a; }
+  .signin-glass .input {
+    background: rgb(255 255 255 / 70%); border-color: rgb(37 99 235 / 20%); border-radius: 11px; min-height: 46px;
+    box-shadow: inset 0 1px 2px rgb(16 32 74 / 5%); transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .signin-glass .input:hover { border-color: rgb(37 99 235 / 35%); }
+  .signin-glass .input:focus-visible { background: #fff; border-color: #2563eb; box-shadow: 0 0 0 4px rgb(37 99 235 / 15%); outline: none; }
+  .signin-glass .btn-primary { border-radius: 11px; margin-top: 4px;
+    background: linear-gradient(135deg, #3b7bff 0%, #1d4ed8 60%, #1a3fb0 100%); border-color: #1d4ed8;
+    box-shadow: 0 10px 24px rgb(29 78 216 / 35%), inset 0 1px 0 rgb(255 255 255 / 25%); }
+  .signin-glass .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #4f8bff 0%, #2563eb 60%, #1d4ed8 100%); }
+
+  [data-theme="dark"] .signin-glow::before { background: radial-gradient(circle, rgb(37 99 235 / 45%), transparent 70%); }
+  [data-theme="dark"] .signin-glow::after { background: radial-gradient(circle, rgb(14 165 233 / 30%), transparent 70%); }
+  [data-theme="dark"] .card.signin-glass {
+    border-color: rgb(122 167 255 / 22%);
+    background:
+      radial-gradient(circle at 100% 0%, rgb(79 139 255 / 18%), transparent 45%),
+      linear-gradient(160deg, rgb(14 26 58 / 86%), rgb(8 16 40 / 82%));
+    box-shadow: 0 30px 70px rgb(0 0 0 / 50%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  }
+  [data-theme="dark"] .signin-head h1, [data-theme="dark"] .signin-glass .field label { color: #f1f5ff; }
+  [data-theme="dark"] .signin-glass .input { background: rgb(255 255 255 / 6%); border-color: rgb(122 167 255 / 22%); }
+  [data-theme="dark"] .signin-glass .input:focus-visible { background: rgb(255 255 255 / 9%); border-color: #7aa7ff; box-shadow: 0 0 0 4px rgb(122 167 255 / 18%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .signin-glass { background: #fff !important; backdrop-filter: none !important; }
+  [data-theme="dark"] .signin-glass { background: #0e1b3d !important; }
+}
+@media (max-width: 560px) { .signin-glow::before, .signin-glow::after { display: none; } }

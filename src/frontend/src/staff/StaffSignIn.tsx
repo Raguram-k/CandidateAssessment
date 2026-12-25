@@ -28,11 +28,23 @@ export default function StaffSignIn() {
   return (
     <div className="staff-signin">
       <MockBanner />
-      <ThemeToggle className="on-dark signin-theme" />
+      <header className="signin-topbar">
+        <div className="staff-brand"><BrandLogo caption="Staff portal" fallback={<><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span></>} /></div>
+        <span className="spacer" />
+        <ThemeToggle />
+      </header>
       <div className="center-page">
-        <div className="signin-card card card-pad">
-          <div className="staff-brand dark"><BrandLogo caption="Staff portal" fallback={<><span className="brand-mark" aria-hidden="true">CA</span><span>Assessment<br /><small>Staff portal</small></span></>} /></div>
-          <h1>Sign in</h1>
+        <div className="signin-glow staff-signin-wrap">
+        <div className="signin-card card card-pad signin-glass">
+          <div className="signin-head">
+            <span className="signin-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14.5v2.5" />
+              </svg>
+            </span>
+            <h1>Sign in</h1>
+          </div>
+          <p className="muted">Use your staff username and password.</p>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           <form onSubmit={submit} noValidate>
             <div className="field">
@@ -50,6 +62,7 @@ export default function StaffSignIn() {
               Sample accounts (any password): <b>superadmin</b>, <b>hr</b>, <b>author</b>, <b>interviewer</b>.
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

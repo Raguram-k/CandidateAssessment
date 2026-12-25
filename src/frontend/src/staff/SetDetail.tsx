@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { Question, QuestionOption } from '../api/types';
 import { ErrorAlert, Loading, Modal, PageHeader, QuestionText, errorMessage, useLoad } from '../components/ui';
 import { questionCode } from './setCodes';
+import { BackButton } from './shared';
 
 export default function SetDetail() {
   const { setId } = useParams();
@@ -30,7 +31,7 @@ export default function SetDetail() {
 
   return (
     <>
-      <Link to="/staff/questions" className="back-link">← Question bank</Link>
+      <BackButton to="/staff/questions" label="Question bank" />
       <PageHeader
         title={<span className="row"><span className="mono">{set.setCode}</span>{retired ? <span className="badge">Retired</span> : <span className="badge badge-ok">Active</span>}</span>}
         subtitle={`${set.sectionName}${set.languageName ? ` · ${set.languageName}` : ''} · ${questions.length} question${questions.length === 1 ? '' : 's'} · assigned ${set.timesAssigned} time${set.timesAssigned === 1 ? '' : 's'}`}

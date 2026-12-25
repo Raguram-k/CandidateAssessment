@@ -10,6 +10,7 @@ import {
 } from '../components/ui';
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
+import { BackButton } from './shared';
 
 const EVENT_LABEL: Record<ProctorEventType, string> = {
   TabHidden: 'Left the tab', TabVisible: 'Returned to tab', WindowResized: 'Window resized',
@@ -57,17 +58,17 @@ export default function AttemptDetailPage() {
 
   return (
     <>
-      <Link to="/staff/candidates" className="back-link no-print">← Candidates</Link>
+      <BackButton to="/staff/candidates" label="Candidates" className="no-print" />
       <PageHeader
         title={<span className="row">{a.candidate.name} <StatusBadge status={a.status} /></span>}
         subtitle={`Attempt #${a.attemptNo} · registered ${fmtDateTime(a.createdAt)}${a.resumeCount ? ` · resumed ${a.resumeCount}×` : ''}`}
         actions={<div className="row no-print">
-          {isAdmin && canCode && <button className="btn" onClick={() => setAction('code')}>New access code</button>}
-          {isAdmin && canBlock && <button className="btn" onClick={() => setAction('block')}>Block</button>}
-          {isAdmin && canUnlock && <button className="btn" onClick={() => setAction('unlock')}>Unlock</button>}
-          {isAdmin && canMalpractice && <button className="btn btn-danger" onClick={() => setAction('malpractice')}>Mark malpractice</button>}
-          {isAdmin && canRepermit && <button className="btn btn-primary" onClick={() => setAction('repermit')}>Re-permit</button>}
-          {isAdmin && <button className="btn" onClick={report}>Candidate report</button>}
+          {isAdmin && canCode && <button className="btn btn-soft" onClick={() => setAction('code')}>New access code</button>}
+          {isAdmin && canBlock && <button className="btn btn-soft" onClick={() => setAction('block')}>Block</button>}
+          {isAdmin && canUnlock && <button className="btn btn-soft" onClick={() => setAction('unlock')}>Unlock</button>}
+          {isAdmin && canMalpractice && <button className="btn btn-danger btn-pill" onClick={() => setAction('malpractice')}>Mark malpractice</button>}
+          {isAdmin && canRepermit && <button className="btn btn-primary btn-pill" onClick={() => setAction('repermit')}>Re-permit</button>}
+          {isAdmin && <button className="btn btn-soft" onClick={report}>Candidate report</button>}
         </div>}
       />
       <ErrorAlert message={reportError} />
@@ -95,7 +96,7 @@ export default function AttemptDetailPage() {
 
         <div className="stack">
           <div className="card">
-            <div className="card-header"><h3>Candidate</h3><span className="row no-print">{isAdmin && <button className="btn btn-sm" onClick={() => setAction('edit')}>Edit</button>}<Link to={`/staff/candidates/${a.candidate.id}`} className="small">Full profile →</Link></span></div>
+            <div className="card-header"><h3>Candidate</h3><span className="row no-print">{isAdmin && <button className="btn btn-sm btn-soft" onClick={() => setAction('edit')}>Edit</button>}<Link to={`/staff/candidates/${a.candidate.id}`} className="btn btn-sm btn-soft">Full profile</Link></span></div>
             <dl className="card-body kv">
               <dt>Name</dt><dd>{a.candidate.name}</dd>
               <dt>Phone</dt><dd className="mono">{a.candidate.phone}</dd>
@@ -118,8 +119,8 @@ export default function AttemptDetailPage() {
                       <b>Round {round}</b>
                       {f && <OutcomeBadge outcome={f.outcome} />}
                       <span className="spacer" />
-                      {f?.canEdit && <button className="btn btn-sm no-print" onClick={() => setEditRound({ round, existing: f })}>Edit</button>}
-                      {canAdd && <button className="btn btn-sm no-print" onClick={() => setEditRound({ round })}>Add feedback</button>}
+                      {f?.canEdit && <button className="btn btn-sm btn-soft no-print" onClick={() => setEditRound({ round, existing: f })}>Edit</button>}
+                      {canAdd && <button className="btn btn-sm btn-soft no-print" onClick={() => setEditRound({ round })}>Add feedback</button>}
                     </div>
                     {f ? (
                       <>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { CandidateCv, CandidateRow, SectionCode } from '../api/types';
 import { ErrorAlert, FlagBadge, Loading, Modal, OutcomeBadge, PageHeader, StatusBadge, errorMessage, fmtDate, fmtDateTime, fmtTime, useLoad } from '../components/ui';
-import { ScoreCell } from './shared';
+import { ScoreCell, BackButton } from './shared';
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
 import { CV_ACCEPT, FileIcon, cvProblem, fmtBytes, referralLabel, referredByLabel } from './CandidateExtras';
@@ -32,11 +32,11 @@ export default function CandidateProfilePage() {
 
   return (
     <>
-      <Link to="/staff/candidates" className="back-link">← Candidates</Link>
+      <BackButton to="/staff/candidates" label="Candidates" />
       <PageHeader
         title={<span className="row">{c.name}{latest && <StatusBadge status={latest.status} />}</span>}
         subtitle={`Registered ${fmtDate(c.registeredAt)} by ${c.registeredBy}`}
-        actions={latest && <Link className="btn" to={`/staff/attempts/${latest.attemptId}`}>Open latest attempt</Link>}
+        actions={latest && <Link className="btn btn-soft" to={`/staff/attempts/${latest.attemptId}`}>Open latest attempt</Link>}
       />
 
       <div className="grid-4 cprof-stats">

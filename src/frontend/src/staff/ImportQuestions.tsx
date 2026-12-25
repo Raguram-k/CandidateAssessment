@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { staffApi, usingMocks } from '../api';
 import type { ImportReport } from '../api/types';
 import { ErrorAlert, PageHeader, Spinner, errorMessage } from '../components/ui';
+import { BackButton } from './shared';
 
 /** FR-29, FR-30: validate the whole file first; import only if every row is valid. */
 export default function ImportQuestions() {
@@ -34,7 +35,7 @@ export default function ImportQuestions() {
 
   return (
     <>
-      <Link to="/staff/questions" className="back-link">← Question bank</Link>
+      <BackButton to="/staff/questions" label="Question bank" />
       <PageHeader
         title="Import questions"
         subtitle="Upload a filled-in template. Every row is checked first, and nothing is imported unless the whole file is valid."
