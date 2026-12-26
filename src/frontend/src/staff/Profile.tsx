@@ -11,6 +11,7 @@ const ACTIONS: Record<string, string> = {
   Repermit: 'Allowed a candidate to try again',
   AddFeedback: 'Added interview feedback',
   EditFeedback: 'Edited interview feedback',
+  DeleteFeedback: 'Deleted interview feedback',
   CreateSet: 'Created a question set',
   CreateQuestion: 'Added a question',
   EditQuestion: 'Edited a question',

@@ -17,6 +17,7 @@ public static class FeedbackEndpoints
     public static void MapFeedback(this RouteGroupBuilder staff)
     {
         staff.MapPut("/attempts/{id:long}/feedback/{round:int}", SaveAsync).RequireAuthorization(Common.Auth.AdminOrInterviewerPolicy);
+        staff.MapDelete("/attempts/{id:long}/feedback/{round:int}", DeleteAsync).RequireAuthorization(Common.Auth.AdminOrInterviewerPolicy);
     }
 
     private static async Task<IResult> SaveAsync(long id, int round, FeedbackInput body, HttpContext http, AppDbContext db,
@@ -62,6 +63,26 @@ public static class FeedbackEndpoints
             audit.Record("EditFeedback", "Attempt", $"{id}/round{round}", before, Snapshot(existing));
         }
 
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Its author can delete their own feedback within the edit window, latest round first so the rounds stay in order.</summary>
+    private static async Task<IResult> DeleteAsync(long id, int round, HttpContext http, AppDbContext db,
+        IAuditTrail audit, IOptions<AssessmentOptions> options, TimeProvider clock, CancellationToken ct)
+    {
+        var me = http.RequireStaffId();
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (round is < 1 or > 3) throw ApiException.BadRequest("Round must be 1, 2 or 3.");
+        var all = await db.InterviewFeedbacks.Where(f => f.AttemptId == id).ToListAsync(ct);
+        var existing = all.FirstOrDefault(f => f.RoundNo == round) ?? throw ApiException.NotFound("Feedback not found.");
+        if (existing.InterviewerId != me) throw ApiException.Forbidden("Only the interviewer who wrote this feedback can delete it.");
+        if (now - existing.CreatedAt > TimeSpan.FromHours(options.Value.FeedbackEditWindowHours))
+            throw ApiException.Conflict($"Feedback can only be deleted within {options.Value.FeedbackEditWindowHours} hours.");
+        if (all.Any(f => f.RoundNo > round)) throw ApiException.Conflict($"Delete round {all.Max(f => f.RoundNo)} feedback first.");
+
+        db.InterviewFeedbacks.Remove(existing);
+        audit.Record("DeleteFeedback", "Attempt", $"{id}/round{round}", Snapshot(existing), null);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }

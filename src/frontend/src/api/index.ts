@@ -32,6 +32,7 @@ export interface StaffApi {
   changeStatus(attemptId: number, to: AttemptStatus, reason: string, password: string): Promise<void>;
   repermit(candidateId: number, reason: string, password: string): Promise<IssuedCode>;
   saveFeedback(attemptId: number, round: number, input: FeedbackInput): Promise<void>;
+  deleteFeedback(attemptId: number, round: number): Promise<void>;
 
   languages(): Promise<Language[]>;
   listSets(): Promise<QuestionSet[]>;

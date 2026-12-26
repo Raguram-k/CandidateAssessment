@@ -611,6 +611,23 @@ export const mockStaffApi: StaffApi = {
     save();
   },
 
+  async deleteFeedback(id, round) {
+    await delay();
+    const u = requireRole('Interviewer', 'Admin');
+    const d = getDb();
+    const a = d.attempts.find((x) => x.id === id);
+    if (!a) fail(404, 'Attempt not found.');
+    const existing = a!.feedback.find((f) => f.round === round);
+    if (!existing) fail(404, 'Feedback not found.');
+    if (existing!.authorUsername !== u.username) fail(403, 'Only the interviewer who wrote this feedback can delete it.');
+    if (Date.now() - Date.parse(existing!.updatedAt) > 24 * 3600_000) fail(409, 'Feedback can only be deleted within 24 hours.');
+    const last = Math.max(...a!.feedback.map((f) => f.round));
+    if (last > round) fail(409, `Delete round ${last} feedback first.`);
+    audit(u.username, 'DeleteFeedback', 'Attempt', `${a!.id}/round${round}`, existing, null);
+    a!.feedback = a!.feedback.filter((f) => f.round !== round);
+    save();
+  },
+
   async languages() { return getDb().languages; },
 
   async listSets() {

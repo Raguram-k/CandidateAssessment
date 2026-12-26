@@ -36,6 +36,7 @@ export default function AttemptDetailPage() {
   const [candidateView, setCandidateView] = useState(false);
   const [action, setAction] = useState<Action>();
   const [editRound, setEditRound] = useState<{ round: 1 | 2 | 3; existing?: Feedback }>();
+  const [deleteRound, setDeleteRound] = useState<Feedback>();
   const [reportError, setReportError] = useState<string>();
 
   useEffect(() => { setTab(0); }, [id]);
@@ -121,7 +122,17 @@ export default function AttemptDetailPage() {
                       <b>Round {round}</b>
                       {f && <OutcomeBadge outcome={f.outcome} />}
                       <span className="spacer" />
-                      {f?.canEdit && <button className="btn btn-sm btn-soft no-print" onClick={() => setEditRound({ round, existing: f })}>Edit</button>}
+                      {f?.canEdit && (() => {
+                        const later = a.feedback.some((x) => x.round > round);
+                        return (
+                          <span className="fb-actions no-print">
+                            <button type="button" className="icon-btn" onClick={() => setEditRound({ round, existing: f })}
+                              title={`Edit round ${round} feedback`} aria-label={`Edit round ${round} feedback`}><IconPencil /></button>
+                            <button type="button" className="icon-btn icon-btn-danger" onClick={() => setDeleteRound(f)} disabled={later}
+                              title={later ? 'Delete the later rounds first' : `Delete round ${round} feedback`} aria-label={`Delete round ${round} feedback`}><IconTrash /></button>
+                          </span>
+                        );
+                      })()}
                       {canAdd && <button className="btn btn-sm btn-soft no-print" onClick={() => setEditRound({ round })}>Add feedback</button>}
                     </div>
                     {f ? (
@@ -178,6 +189,7 @@ export default function AttemptDetailPage() {
         <FeedbackDialog attemptId={a.attemptId} round={editRound.round} existing={editRound.existing} defaultName={user.displayName}
           onClose={() => setEditRound(undefined)} onDone={reload} />
       )}
+      {deleteRound && <DeleteFeedbackDialog attemptId={a.attemptId} feedback={deleteRound} onClose={() => setDeleteRound(undefined)} onDone={reload} />}
     </>
   );
 }
@@ -417,6 +429,41 @@ function NewCodeDialog({ a, onClose, onDone }: { a: AttemptDetail; onClose: () =
       {issued ? <IssuedCodePanel name={a.candidate.name} code={issued.accessCode} expiresAt={issued.expiresAt} /> : (
         <p>The current code stops working immediately. {a.status === 'Expired' && 'The attempt will be re-opened as Invited.'}</p>
       )}
+    </Modal>
+  );
+}
+
+const IconPencil = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="m13.5 6.5 4 4" />
+  </svg>
+);
+const IconTrash = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" />
+  </svg>
+);
+
+/** Its author deletes their own round feedback (latest round first). The deletion is audited. */
+function DeleteFeedbackDialog({ attemptId, feedback, onClose, onDone }: { attemptId: number; feedback: Feedback; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try { await staffApi.deleteFeedback(attemptId, feedback.round); onClose(); onDone(); }
+    catch (e) { setError(errorMessage(e)); setBusy(false); }
+  }
+  return (
+    <Modal title={`Delete round ${feedback.round} feedback`} onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-danger" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Delete feedback'}</button>
+      </>}>
+      <ErrorAlert message={error} />
+      <p style={{ marginTop: 0 }}>Delete your round {feedback.round} feedback? The round goes back to “No feedback yet”.</p>
+      <blockquote className="fb-quote">{feedback.comment}</blockquote>
+      <p className="small muted">The deletion is recorded in the audit log.</p>
     </Modal>
   );
 }

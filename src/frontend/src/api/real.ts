@@ -40,6 +40,7 @@ export const realStaffApi: StaffApi = {
   repermit: (candidateId, reason, password) => api(`/staff/candidates/${candidateId}/attempts`, json({ reason, password })),
   saveFeedback: (id, round, input) =>
     api(`/staff/attempts/${id}/feedback/${round}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deleteFeedback: (id, round) => api(`/staff/attempts/${id}/feedback/${round}`, { method: 'DELETE' }),
 
   languages: () => api('/staff/languages'),
   listSets: () => api('/staff/question-sets'),
