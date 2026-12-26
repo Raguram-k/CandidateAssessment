@@ -12,6 +12,8 @@ import SectionChoice from './SectionChoice';
 import TestRunner from './TestRunner';
 import ThankYou from './ThankYou';
 import CandidateProfile from './Profile';
+import { initials } from '../staff/TopBar';
+import '../staff/staff.css';
 import './candidate.css';
 
 /** Where a signed-in candidate belongs, based on the server's view of their attempt. */
@@ -40,14 +42,26 @@ export function CandidateShell({ children, right }: { children: ReactNode; right
 }
 
 /** Header actions for a signed-in candidate: their profile (hidden on the profile itself) and sign out. */
-export function SignOutButton() {
+export function SignOutButton({ name }: { name?: string }) {
   const navigate = useNavigate();
   const onProfile = useLocation().pathname.endsWith('/profile');
+  const label = name ? `My profile: ${name}` : 'My profile';
+  const letters = name ? initials(name) : null;
+  const avatar = letters ?? (
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" />
+    </svg>
+  );
   return (
     <>
-      {!onProfile && <Link to="/candidate/profile" className="btn btn-ghost btn-sm">My profile</Link>}
-      <button className="btn btn-ghost btn-sm" onClick={async () => { await candidateApi.signOut(); navigate('/candidate', { replace: true }); }}>
-        Sign out
+      {onProfile
+        ? <span className="topbar-avatar cand-avatar is-current" title={label} aria-label={label} role="img">{avatar}</span>
+        : <Link to="/candidate/profile" className="topbar-avatar cand-avatar" title={label} aria-label={label}>{avatar}</Link>}
+      <button type="button" className="topbar-btn cand-topbtn" title="Sign out" aria-label="Sign out"
+        onClick={async () => { await candidateApi.signOut(); navigate('/candidate', { replace: true }); }}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4" /><path d="M6 12h10" />
+        </svg>
       </button>
     </>
   );

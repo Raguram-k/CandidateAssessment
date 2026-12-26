@@ -7,7 +7,7 @@ export type SectionCloseReason = 'Finished' | 'TimeUp' | 'ClosedByAdmin' | 'Malp
 export type SetStatus = 'Active' | 'Retired';
 export type FeedbackOutcome = 'Proceed' | 'Hold' | 'Reject';
 export type ProctorEventType =
-  | 'TabHidden' | 'TabVisible' | 'WindowResized' | 'BackNavigation' | 'CopyPaste' | 'FullScreenExit';
+  | 'TabHidden' | 'TabVisible' | 'WindowResized' | 'BackNavigation' | 'CopyPaste' | 'FullScreenExit' | 'ScreenshotKey' | 'FocusLost';
 
 export interface Language { code: string; name: string }
 
@@ -81,6 +81,10 @@ export interface StaffCandidateProfile {
   id: number; name: string; phone: string; email: string | null; registeredAt: string; registeredBy: string;
   isLocked: boolean; lockedUntil: string | null; failedSignIns: number; attempts: CandidateRow[];
   referral: ReferralSource | null; referredBy: string | null; cv: CandidateCv | null;
+  /** Proctoring events across all attempts (left tab, back, copy/paste, left full screen, resized). */
+  proctorEvents: number;
+  /** An attempt is flagged when the candidate leaves the tab more than this many times in a section. */
+  flagThreshold: number;
 }
 
 export interface StaffAccount { id: number; username: string; displayName: string; roles: StaffRole[]; isActive: boolean; createdAt: string; isLocked: boolean }

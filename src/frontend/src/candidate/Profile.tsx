@@ -24,7 +24,7 @@ export default function CandidateProfile() {
   const continueLabel = allDone ? 'Back' : !p.instructionsAccepted ? 'Continue to the instructions' : 'Continue my test';
 
   return (
-    <CandidateShell right={<SignOutButton />}>
+    <CandidateShell right={<SignOutButton name={p.name} />}>
       <div className="cand-content">
         <div className="cp-hello">
           <div className="cp-avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</div>

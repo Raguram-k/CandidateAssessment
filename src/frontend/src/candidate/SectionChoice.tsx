@@ -4,6 +4,7 @@ import { candidateApi } from '../api';
 import type { SectionCode } from '../api/types';
 import { ErrorAlert, Loading, Modal, errorMessage, useLoad } from '../components/ui';
 import { CandidateShell, SignOutButton, nextStep } from './CandidateApp';
+import { askClipboardAccess } from './useProctoring';
 
 const DESCRIPTIONS: Record<SectionCode, string> = {
   TECH: 'Programming questions in the language you choose.',
@@ -38,6 +39,7 @@ export default function SectionChoice() {
     setStartError(undefined);
     try {
       await document.documentElement.requestFullscreen?.().catch(() => undefined);
+      void askClipboardAccess(); // for screenshot detection; asks only once, never blocks the start
       const { attemptSectionId } = await candidateApi.startSection(confirm, confirm === 'TECH' ? language : undefined);
       navigate(`/candidate/test/${attemptSectionId}`, { replace: true });
     } catch (e) {
@@ -47,7 +49,7 @@ export default function SectionChoice() {
   }
 
   return (
-    <CandidateShell right={<SignOutButton />}>
+    <CandidateShell right={<SignOutButton name={attempt?.candidateName} />}>
       <div className="cand-content">
         <h1>Choose a section</h1>
         <p className="lead">{done === 0 ? 'Start with whichever section you like.' : `${done} of 3 sections done. Choose the next one.`}</p>

@@ -560,3 +560,22 @@ body {
   [data-theme="dark"] .signin-glass { background: #0e1b3d !important; }
 }
 @media (max-width: 560px) { .signin-glow::before, .signin-glow::after { display: none; } }
+
+/* ---------- Red (danger) buttons keep their colour on hover ----------
+   The general ".btn:hover" glass rules come later with the same weight and turned the red button near-white,
+   which hid its white text. These win over them, in both themes and inside dialogs. */
+.btn.btn-danger { color: #fff; }
+.btn.btn-danger:hover:not(:disabled) { background: #962017; border-color: #962017; color: #fff; }
+[data-theme="dark"] .btn.btn-danger:hover:not(:disabled) { background: #a3241a; border-color: #d9463b; color: #fff; }
+@media screen {
+  .modal .btn.btn-danger {
+    border-color: #a3241a; color: #fff;
+    background: linear-gradient(135deg, #c9372c 0%, #b3261e 60%, #9a2118 100%);
+    box-shadow: 0 8px 20px rgb(179 38 30 / 30%), inset 0 1px 0 rgb(255 255 255 / 22%);
+  }
+  .modal .btn.btn-danger:hover:not(:disabled) {
+    background: linear-gradient(135deg, #b3261e 0%, #962017 60%, #7f1a13 100%); border-color: #7f1a13; color: #fff;
+    box-shadow: 0 10px 24px rgb(179 38 30 / 38%), inset 0 1px 0 rgb(255 255 255 / 22%);
+  }
+  .modal .btn.btn-danger:disabled { opacity: 0.55; box-shadow: none; }
+}

@@ -154,3 +154,31 @@
 /* Link to the staff portal under the candidate sign-in */
 .staff-link { margin-top: -8px; color: var(--text-3); }
 .staff-link a { font-weight: 600; }
+
+/* ---------- Instructions page in the dashboard style ---------- */
+.instr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.instr-kpis .kpi-value small { font-size: 1rem; font-weight: 600; color: var(--text-3); margin-left: 4px; letter-spacing: 0; }
+@media (max-width: 760px) { .instr-kpis { grid-template-columns: 1fr; } }
+.instr-body { padding: 16px 22px 20px; }
+.rules.rules-dots { list-style: none; padding-left: 0; margin: 0; gap: 10px; }
+.rules-dots li { position: relative; padding-left: 22px; }
+.rules-dots li::before {
+  content: ""; position: absolute; left: 4px; top: 0.6em; width: 8px; height: 8px; border-radius: 50%;
+  background: linear-gradient(135deg, #4f8bff, #1d4ed8); box-shadow: 0 0 0 3px rgb(37 99 235 / 14%);
+}
+.rules-warn li::before { background: linear-gradient(135deg, #f5b04a, #d97706); box-shadow: 0 0 0 3px rgb(217 119 6 / 16%); }
+.instr-card .panel-icon.warn { background: linear-gradient(135deg, #f5b04a, #d97706); box-shadow: 0 4px 10px rgb(217 119 6 / 30%); }
+.instr-agree { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); }
+
+/* ---------- Header actions in the staff top bar style ---------- */
+.cand-header { gap: 12px; }
+.cand-header .theme-toggle {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+  color: #1b2a4a; background: transparent; border: 1px solid transparent; transition: background 0.15s;
+}
+.cand-header .theme-toggle:hover { background: rgb(37 99 235 / 9%); color: #1d4ed8; }
+[data-theme="dark"] .cand-header .theme-toggle { color: #dce6fb; }
+[data-theme="dark"] .cand-header .theme-toggle:hover { background: rgb(122 167 255 / 12%); color: #fff; }
+.cand-header .cand-topbtn { margin: 0; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
+.cand-avatar.is-current { box-shadow: 0 0 0 3px rgb(217 70 239 / 22%), 0 4px 12px rgb(162 28 175 / 30%); }
+.cand-header :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

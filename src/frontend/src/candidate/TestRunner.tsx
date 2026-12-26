@@ -179,10 +179,10 @@ export default function TestRunner() {
           </fieldset>
           <ErrorAlert message={saveError} />
           <div className="runner-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmFinish(true)} disabled={saving}>Finish section</button>
+            <button type="button" className="btn btn-soft" onClick={() => setConfirmFinish(true)} disabled={saving}>Finish section</button>
             <span className="spacer" />
             {current.allowSkipping && (
-              <button type="button" className="btn" onClick={(e) => submit(e, true)} disabled={saving}>Skip</button>
+              <button type="button" className="btn btn-soft" onClick={(e) => submit(e, true)} disabled={saving}>Skip</button>
             )}
             <button className="btn btn-primary btn-lg" disabled={selected === null || saving}>
               {saving ? 'Saving…' : q.position === current.total ? 'Save and finish' : 'Save and next'}

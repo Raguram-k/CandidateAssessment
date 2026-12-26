@@ -390,6 +390,9 @@ export const mockStaffApi: StaffApi = {
       })(),
       attempts: search({}).filter((r) => r.candidateId === candidateId).sort((x, y) => y.attemptNo - x.attemptNo),
       referral: c!.referral ?? null, referredBy: c!.referredBy ?? null, cv: c!.cv ?? null,
+      proctorEvents: d.sections.filter((s) => d.attempts.some((a) => a.id === s.attemptId && a.candidateId === candidateId))
+        .reduce((n, s) => n + s.events.filter((e) => e.type !== 'TabVisible').length, 0),
+      flagThreshold: d.settings.tabSwitchFlagThreshold,
     };
   },
 

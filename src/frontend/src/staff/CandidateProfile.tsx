@@ -6,7 +6,9 @@ import { ErrorAlert, FlagBadge, Loading, Modal, OutcomeBadge, PageHeader, Status
 import { ScoreCell, BackButton } from './shared';
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
+import { StatCard, IconAttempts, IconCheck, IconTrophy, IconShield } from './StatCard';
 import { CV_ACCEPT, FileIcon, cvProblem, fmtBytes, referralLabel, referredByLabel } from './CandidateExtras';
+import './dashboard.css';
 
 const SECTIONS: SectionCode[] = ['TECH', 'SQL', 'APT'];
 const total = (r: CandidateRow) => {
@@ -29,6 +31,7 @@ export default function CandidateProfilePage() {
   const latest = c.attempts[0];
   const completed = c.attempts.filter((a) => a.status === 'Completed');
   const best = completed.map(total).filter((t) => !!t).sort((x, y) => y!.score / y!.max - x!.score / x!.max)[0];
+  const flaggedCount = c.attempts.filter((a) => a.flagged).length;
 
   return (
     <>
@@ -39,24 +42,22 @@ export default function CandidateProfilePage() {
         actions={latest && <Link className="btn btn-soft" to={`/staff/attempts/${latest.attemptId}`}>Open latest attempt</Link>}
       />
 
-      <div className="grid-4 cprof-stats">
-        <div className="card stat"><div className="stat-label">Attempts</div><div className="stat-value">{c.attempts.length}</div></div>
-        <div className="card stat"><div className="stat-label">Completed</div><div className="stat-value">{completed.length}</div></div>
-        <div className="card stat">
-          <div className="stat-label">Best total</div>
-          <div className="stat-value">{best ? best.score : '—'}</div>
-          <div className="stat-sub">{best ? `out of ${best.max}` : 'No completed attempt yet'}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Proctoring</div>
-          <div className="stat-value">{c.attempts.filter((a) => a.flagged).length}</div>
-          <div className="stat-sub">flagged attempt{c.attempts.filter((a) => a.flagged).length === 1 ? '' : 's'}</div>
-        </div>
+      <div className="dash-kpis cprof-stats">
+        <StatCard tone="blue" icon={<IconAttempts />} label="Attempts" value={c.attempts.length}
+          sub={`${c.attempts.length - completed.length} not completed`} />
+        <StatCard tone="green" icon={<IconCheck />} label="Completed" value={completed.length}
+          sub={c.attempts.length ? `${Math.round((completed.length / c.attempts.length) * 100)}% of attempts` : 'No attempts yet'} />
+        <StatCard tone="violet" icon={<IconTrophy />} label="Best total" value={best ? best.score : '—'}
+          sub={best ? `out of ${best.max}` : 'No completed attempt yet'} />
+        <StatCard tone={flaggedCount ? 'red' : c.proctorEvents ? 'amber' : 'cyan'} icon={<IconShield />} label="Proctoring events" value={c.proctorEvents}
+          sub={<span title={`An attempt is flagged when the candidate leaves the tab more than ${c.flagThreshold} times in a section.`}>
+            {flaggedCount} flagged attempt{flaggedCount === 1 ? '' : 's'} · flagged at {c.flagThreshold + 1}+ tab leaves
+          </span>} />
       </div>
 
       <div className="cprof-grid">
         <section className="card" aria-labelledby="cprof-contact">
-          <div className="card-header"><h3 id="cprof-contact">Contact</h3>{isAdmin && <button className="btn btn-sm" onClick={() => setEditing(true)}>Edit details</button>}</div>
+          <div className="card-header"><h3 id="cprof-contact">Contact</h3>{isAdmin && <button className="btn btn-sm btn-soft" onClick={() => setEditing(true)}>Edit details</button>}</div>
           <dl className="card-body kv">
             <dt>Name</dt><dd>{c.name}</dd>
             <dt>Phone</dt><dd className="mono">{c.phone}</dd>
@@ -72,7 +73,7 @@ export default function CandidateProfilePage() {
                 <div className="cprof-lock">
                   <span className="badge badge-warn">Locked until {fmtTime(c.lockedUntil ?? undefined)}</span>
                   <span className="small muted">Too many wrong access codes.</span>
-                  {isAdmin && <button className="btn btn-sm" onClick={() => setUnlocking(true)}>Unlock sign-in</button>}
+                  {isAdmin && <button className="btn btn-sm btn-soft" onClick={() => setUnlocking(true)}>Unlock sign-in</button>}
                 </div>
               ) : (
                 <>
@@ -157,7 +158,7 @@ function CvRow({ candidateId, name, cv, canChange, onChanged }: {
         <div className="cv-file">
           <FileIcon />
           <div className="cv-chosen-text">
-            <button type="button" className="link-btn" title={`Download ${cv.fileName}`} disabled={!!busy}
+            <button type="button" className="link-btn cv-name" title={`Download ${cv.fileName}`} disabled={!!busy}
               onClick={() => run('download', () => staffApi.downloadCandidateCv(candidateId, cv.fileName))}>
               {busy === 'download' ? 'Downloading…' : cv.fileName}
             </button>
@@ -167,10 +168,10 @@ function CvRow({ candidateId, name, cv, canChange, onChanged }: {
       ) : <span className="muted">No CV on file</span>}
       {canChange && (
         <div className="row cv-actions">
-          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}>
+          <button type="button" className="btn btn-sm btn-soft" disabled={!!busy} onClick={() => input.current?.click()}>
             {busy === 'upload' ? 'Uploading…' : cv ? 'Replace' : 'Upload CV'}
           </button>
-          {cv && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setRemoving(true)}>Remove</button>}
+          {cv && <button type="button" className="btn btn-sm btn-soft" disabled={!!busy} onClick={() => setRemoving(true)}>Remove</button>}
           <input ref={input} type="file" accept={CV_ACCEPT} className="sr-only" tabIndex={-1} aria-label={`CV file for ${name}`}
             onChange={(e) => upload(e.target.files?.[0])} />
         </div>

@@ -645,3 +645,22 @@ table.table.results-table { table-layout: fixed; width: 100%; }
 .btn.btn-danger.btn-pill:hover { background: linear-gradient(180deg, #d13a2f 0%, #962017 100%); box-shadow: 0 6px 16px rgb(179 38 30 / 34%), inset 0 1px 0 rgb(255 255 255 / 22%); }
 .btn.btn-sm.btn-soft { padding: 0 12px; }
 [data-theme="dark"] .btn.btn-danger.btn-pill { border-color: #e0483c; background: linear-gradient(180deg, #d9463b 0%, #a3241a 100%); }
+
+/* CV file name on the profile: a download link without the underline (underline only on hover/focus). */
+.link-btn.cv-name { text-decoration: none; font-weight: 600; }
+.link-btn.cv-name:hover:not(:disabled), .link-btn.cv-name:focus-visible { text-decoration: underline; }
+
+/* Proctoring table, flipped: events down the side, one column per section */
+.proctor-table-flip tbody th { text-align: left; font-weight: 500; color: var(--text-2); white-space: normal; }
+.proctor-table-flip tbody tr { cursor: default; }
+.proctor-table-flip tbody tr:hover { background: none; }
+.proctor-table-flip td { cursor: pointer; width: 22%; }
+.proctor-table-flip td.selected, .proctor-table-flip thead th.selected { background: var(--accent-soft); }
+.proctor-table-flip thead th { padding: 4px 2px; }
+.proctor-col-btn {
+  font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; text-transform: none; color: var(--text-2);
+  background: none; border: 0; padding: 4px 6px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.proctor-col-btn:hover { color: var(--accent); }
+.proctor-col-btn[aria-pressed="true"] { color: var(--accent); }
+.proctor-col-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

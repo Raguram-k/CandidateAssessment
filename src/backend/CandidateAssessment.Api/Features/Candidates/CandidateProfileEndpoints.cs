@@ -13,7 +13,7 @@ namespace CandidateAssessment.Api.Features.Candidates;
 /// <summary>Staff view of one person: contact details and every attempt they have made, newest first.</summary>
 public record StaffCandidateProfileDto(long Id, string Name, string Phone, string? Email, DateTime RegisteredAt, string RegisteredBy,
     bool IsLocked, DateTime? LockedUntil, int FailedSignIns, IReadOnlyList<CandidateRowDto> Attempts,
-    ReferralSource? Referral, string? ReferredBy, CandidateCvDto? Cv);
+    ReferralSource? Referral, string? ReferredBy, CandidateCvDto? Cv, int ProctorEvents, int FlagThreshold);
 
 /// <summary>The candidate's own view. Read-only and without scores (results are for the recruitment team).</summary>
 public record CandidateOwnProfileDto(string Name, string PhoneMasked, string? EmailMasked, int AttemptNo, AttemptStatus Status,
@@ -39,12 +39,18 @@ public static class CandidateProfileEndpoints
         var registeredBy = await db.StaffUsers.AsNoTracking().Where(u => u.Id == c.CreatedById).Select(u => u.DisplayName).FirstOrDefaultAsync(ct);
         // Same rows as the candidate list, so scores, flags and round outcomes always agree with it.
         var attempts = await CandidatesEndpoints.SearchAsync(db, new CandidateFilters(), options.Value.TabSwitchFlagThreshold, ct, candidateId: id);
+        // Proctoring events across all attempts, counted as the attempt page counts them (a "back to the tab" event is not one).
+        var proctorEvents = await (from e in db.ProctorEvents
+                                   join s in db.AttemptSections on e.AttemptSectionId equals s.Id
+                                   join a in db.Attempts on s.AttemptId equals a.Id
+                                   where a.CandidateId == id && e.Type != ProctorEventType.TabVisible
+                                   select e.Id).CountAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var locked = c.Lockout.IsLocked(now);
         return new StaffCandidateProfileDto(c.Id, c.Name, c.Phone, c.Email, c.CreatedAt, registeredBy ?? "Unknown",
             locked, locked ? c.Lockout.LockedUntil : null, locked ? 0 : c.Lockout.FailedCount,
             attempts.OrderByDescending(a => a.AttemptNo).ToList(),
-            c.Referral, c.ReferredBy, await CandidateCvEndpoints.InfoAsync(db, c.Id, ct));
+            c.Referral, c.ReferredBy, await CandidateCvEndpoints.InfoAsync(db, c.Id, ct), proctorEvents, options.Value.TabSwitchFlagThreshold);
     }
 
     /// <summary>

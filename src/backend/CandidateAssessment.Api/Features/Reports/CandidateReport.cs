@@ -161,12 +161,12 @@ public static class CandidateReport
 
         // ── Proctoring ──
         Heading(section, "Proctoring");
-        var proc = Table(section, [2.6, 2.0, 2.3, 2.5, 3.2, 2.0, 2.8]);
-        Header(proc, ["Section", "Left tab", "Back tried", "Copy/paste", "Left full screen", "Resized", "Review flag"], centerFrom: 1);
+        var proc = Table(section, [2.4, 1.6, 1.9, 2.0, 1.6, 1.8, 2.2, 1.6, 2.3]);
+        Header(proc, ["Section", "Left tab", "Left window", "Screenshot", "Back tried", "Copy/paste", "Left full screen", "Resized", "Review flag"], centerFrom: 1);
         foreach (var s in a.Sections)
         {
             int C(ProctorEventType t) => s.ProctorCounts.TryGetValue(t, out var n) ? n : 0;
-            int[] counts = [C(ProctorEventType.TabHidden), C(ProctorEventType.BackNavigation), C(ProctorEventType.CopyPaste),
+            int[] counts = [C(ProctorEventType.TabHidden), C(ProctorEventType.FocusLost), C(ProctorEventType.ScreenshotKey), C(ProctorEventType.BackNavigation), C(ProctorEventType.CopyPaste),
                 C(ProctorEventType.FullScreenExit), C(ProctorEventType.WindowResized)];
             var row = Body(proc, [s.Name, .. counts.Select(n => n.ToString()), s.Flagged ? "FLAGGED" : "—"], centerFrom: 1);
             row.Cells[0].Format.Font.Bold = true;
@@ -175,8 +175,8 @@ public static class CandidateReport
                 if (counts[i] == 0) row.Cells[i + 1].Format.Font.Color = Muted;
                 else { row.Cells[i + 1].Format.Font.Color = Warn; row.Cells[i + 1].Format.Font.Bold = true; }
             }
-            row.Cells[6].Format.Font.Color = s.Flagged ? Bad : Muted;
-            row.Cells[6].Format.Font.Bold = s.Flagged;
+            row.Cells[counts.Length + 1].Format.Font.Color = s.Flagged ? Bad : Muted;
+            row.Cells[counts.Length + 1].Format.Font.Bold = s.Flagged;
         }
         if (a.Sections.Count == 0)
         {

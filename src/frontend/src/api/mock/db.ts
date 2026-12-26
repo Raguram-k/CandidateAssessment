@@ -222,6 +222,8 @@ function seed(): Db {
       }
       if (rand() > 0.6) s.events.push({ type: 'CopyPaste', occurredAt: new Date(t + 400_000).toISOString(), detail: 'copy' });
       if (rand() > 0.7) s.events.push({ type: 'WindowResized', occurredAt: new Date(t + 500_000).toISOString(), detail: '1280x720' });
+      if (rand() > 0.75) s.events.push({ type: 'FocusLost', occurredAt: new Date(t + 300_000).toISOString(), detail: 'away 6s' });
+      if (rand() > 0.85) s.events.push({ type: 'ScreenshotKey', occurredAt: new Date(t + 310_000).toISOString(), detail: 'Print Screen' });
       s.events.sort((x, y) => x.occurredAt.localeCompare(y.occurredAt));
       if (open) {
         s.startedAt = new Date(now - 6 * 60_000).toISOString();

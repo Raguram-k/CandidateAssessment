@@ -371,3 +371,14 @@ table.table.cand-table th.num, table.table.cand-table td.num { text-align: left;
 .cand-sub .attempt-chip { margin-right: 6px; }
 .overall { min-width: 52px; }
 .overall.none { background: transparent; color: var(--text-3); font-weight: 500; }
+
+/* Red tone for a KPI card that needs attention (candidate profile: flagged attempts). */
+.kpi-red { --kpi-c: #d93a2f; }
+[data-theme="dark"] .kpi-red { --kpi-c: #ff6b5e; }
+/* Amber: something to look at, not a flag (candidate profile: proctoring events below the flag limit). */
+.kpi-amber { --kpi-c: #e0912b; }
+[data-theme="dark"] .kpi-amber { --kpi-c: #f5b04a; }
+
+/* Attempt page score tiles: the "/10" after a score is smaller and muted. */
+.kpi-out { font-size: 1rem; font-weight: 600; color: var(--text-3); margin-left: 2px; letter-spacing: 0; }
+.attempt-kpis { margin-bottom: 0; }

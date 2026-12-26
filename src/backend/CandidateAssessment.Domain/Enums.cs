@@ -11,7 +11,7 @@ public enum SectionCloseReason { Finished, TimeUp, ClosedByAdmin, Malpractice }
 
 public enum SetStatus { Active, Retired }
 
-public enum ProctorEventType { TabHidden, TabVisible, WindowResized, BackNavigation, CopyPaste, FullScreenExit }
+public enum ProctorEventType { TabHidden, TabVisible, WindowResized, BackNavigation, CopyPaste, FullScreenExit, ScreenshotKey, FocusLost }
 
 public enum FeedbackOutcome { Proceed, Hold, Reject }
 

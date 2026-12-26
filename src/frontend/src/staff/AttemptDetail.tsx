@@ -11,14 +11,16 @@ import {
 import { hasRole, useStaff } from './StaffApp';
 import { EditCandidateDialog } from './EditCandidateDialog';
 import { BackButton } from './shared';
+import { StatCard, IconCode, IconDatabase, IconPuzzle, IconTrophy } from './StatCard';
 
 const EVENT_LABEL: Record<ProctorEventType, string> = {
   TabHidden: 'Left the tab', TabVisible: 'Returned to tab', WindowResized: 'Window resized',
   BackNavigation: 'Tried to go back', CopyPaste: 'Copy/paste tried', FullScreenExit: 'Left full screen',
+  ScreenshotKey: 'Screenshot taken', FocusLost: 'Left the window',
 };
-const COUNTED: ProctorEventType[] = ['TabHidden', 'BackNavigation', 'CopyPaste', 'FullScreenExit', 'WindowResized'];
+const COUNTED: ProctorEventType[] = ['TabHidden', 'FocusLost', 'ScreenshotKey', 'BackNavigation', 'CopyPaste', 'FullScreenExit', 'WindowResized'];
 const COUNT_SHORT: Partial<Record<ProctorEventType, string>> = {
-  TabHidden: 'Left tab', BackNavigation: 'Back', CopyPaste: 'Copy / paste', FullScreenExit: 'Left full screen', WindowResized: 'Resized',
+  TabHidden: 'Left the tab', FocusLost: 'Left the window', ScreenshotKey: 'Screenshot', BackNavigation: 'Tried to go back', CopyPaste: 'Copy / paste', FullScreenExit: 'Left full screen', WindowResized: 'Window resized',
 };
 const CLOSE_REASON = { Finished: 'Finished by candidate', TimeUp: 'Time ran out', ClosedByAdmin: 'Closed by admin', Malpractice: 'Closed: malpractice' };
 
@@ -76,7 +78,7 @@ export default function AttemptDetailPage() {
       <div className="detail-grid">
         <div className="stack">
           <SummaryTiles a={a} />
-          <div className="card">
+          <div className="card dash-card">
             {a.sections.length === 0 ? (
               <div className="empty">The candidate hasn’t started any section yet.</div>
             ) : (
@@ -95,7 +97,7 @@ export default function AttemptDetailPage() {
         </div>
 
         <div className="stack">
-          <div className="card">
+          <div className="card dash-card">
             <div className="card-header"><h3>Candidate</h3><span className="row no-print">{isAdmin && <button className="btn btn-sm btn-soft" onClick={() => setAction('edit')}>Edit</button>}<Link to={`/staff/candidates/${a.candidate.id}`} className="btn btn-sm btn-soft">Full profile</Link></span></div>
             <dl className="card-body kv">
               <dt>Name</dt><dd>{a.candidate.name}</dd>
@@ -107,7 +109,7 @@ export default function AttemptDetailPage() {
 
           {a.sections.length > 0 && <ProctorCard sections={a.sections} selected={Math.min(tab, a.sections.length - 1)} onSelect={setTab} />}
 
-          <div className="card">
+          <div className="card dash-card">
             <div className="card-header"><h3>Interview feedback</h3></div>
             <div className="card-body">
               {([1, 2, 3] as const).map((round) => {
@@ -138,7 +140,7 @@ export default function AttemptDetailPage() {
             </div>
           </div>
 
-          <div className="card">
+          <div className="card dash-card">
             <div className="card-header"><h3>Status history</h3></div>
             <ul className="card-body history-list">
               {[...a.statusChanges].reverse().map((c, i) => (
@@ -151,7 +153,7 @@ export default function AttemptDetailPage() {
           </div>
 
           {a.otherAttempts.length > 0 && (
-            <div className="card no-print">
+            <div className="card dash-card no-print">
               <div className="card-header"><h3>Other attempts</h3></div>
               <ul className="card-body history-list">
                 {a.otherAttempts.map((o) => (
@@ -184,24 +186,25 @@ function SummaryTiles({ a }: { a: AttemptDetail }) {
   const closed = a.sections.filter((s) => s.status === 'Closed');
   const total = closed.reduce((s, x) => s + (x.score ?? 0), 0);
   const max = closed.reduce((s, x) => s + x.maxScore, 0);
+  const sections = [
+    { code: 'TECH', name: 'Technical', tone: 'blue', icon: <IconCode /> },
+    { code: 'SQL', name: 'SQL', tone: 'cyan', icon: <IconDatabase /> },
+    { code: 'APT', name: 'Aptitude', tone: 'violet', icon: <IconPuzzle /> },
+  ] as const;
+  const outOf = (n: number) => <span className="kpi-out">/{n}</span>;
   return (
-    <div className="grid-4">
-      {(['TECH', 'SQL', 'APT'] as const).map((code) => {
+    <div className="dash-kpis attempt-kpis">
+      {sections.map(({ code, name, tone, icon }) => {
         const s = a.sections.find((x) => x.code === code);
-        const name = code === 'TECH' ? 'Technical' : code === 'SQL' ? 'SQL' : 'Aptitude';
         return (
-          <div key={code} className="card stat">
-            <div className="stat-label">{name}{s?.languageName ? ` · ${s.languageName}` : ''}</div>
-            <div className="stat-value">{s?.status === 'Closed' ? <>{s.score}<span className="muted" style={{ fontSize: '1rem' }}>/{s.maxScore}</span></> : <span className="muted">—</span>}</div>
-            <div className="stat-sub">{!s ? 'Not started' : s.status === 'InProgress' ? 'In progress' : s.finishedAt ? fmtDuration((Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000) + ' taken' : ''}</div>
-          </div>
+          <StatCard key={code} tone={tone} icon={icon} label={`${name}${s?.languageName ? ` · ${s.languageName}` : ''}`}
+            value={s?.status === 'Closed' ? <>{s.score}{outOf(s.maxScore)}</> : <span className="muted">—</span>}
+            sub={!s ? 'Not started' : s.status === 'InProgress' ? 'In progress' : s.finishedAt ? fmtDuration((Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000) + ' taken' : '—'} />
         );
       })}
-      <div className="card stat">
-        <div className="stat-label">Total</div>
-        <div className="stat-value">{max ? <>{total}<span className="muted" style={{ fontSize: '1rem' }}>/{max}</span></> : <span className="muted">—</span>}</div>
-        <div className="stat-sub">{closed.length} of 3 sections closed</div>
-      </div>
+      <StatCard tone="green" icon={<IconTrophy />} label="Total"
+        value={max ? <>{total}{outOf(max)}</> : <span className="muted">—</span>}
+        sub={`${closed.length} of 3 sections closed`} />
     </div>
   );
 }
@@ -272,25 +275,33 @@ function SectionPanel({ s, candidateView, setCandidateView }: { s: SectionResult
 function ProctorCard({ sections, selected, onSelect }: { sections: SectionResult[]; selected: number; onSelect: (i: number) => void }) {
   const s = sections[selected];
   return (
-    <div className="card">
+    <div className="card dash-card">
       <div className="card-header"><h3>Proctoring</h3>{sections.some((x) => x.flagged) && <FlagBadge />}</div>
       <div className="card-body stack" style={{ gap: 12 }}>
         <div className="proctor-table-wrap">
-          <table className="proctor-table">
+          {/* One row per event type and one column per section, so new event types never widen the card. */}
+          <table className="proctor-table proctor-table-flip">
             <thead>
               <tr>
-                <th scope="col">Section</th>
-                {COUNTED.map((t) => <th key={t} scope="col" title={EVENT_LABEL[t]}>{COUNT_SHORT[t]}</th>)}
+                <th scope="col">Event</th>
+                {sections.map((x, i) => (
+                  <th key={x.attemptSectionId} scope="col" className={i === selected ? 'selected' : undefined}>
+                    <button type="button" className="proctor-col-btn" onClick={() => onSelect(i)} aria-pressed={i === selected}
+                      title={`Show ${x.name} in the question review and timeline`}>
+                      {x.name}{x.flagged && <span className="flag-mark" aria-label="flagged" title="Flagged"> ⚑</span>}
+                    </button>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {sections.map((x, i) => (
-                <tr key={x.attemptSectionId} className={i === selected ? 'selected' : undefined}
-                  onClick={() => onSelect(i)} title={`Show ${x.name} in the question review and timeline`}>
-                  <th scope="row">{x.name}{x.flagged && <span className="flag-mark" aria-label="flagged" title="Flagged"> ⚑</span>}</th>
-                  {COUNTED.map((t) => {
+              {COUNTED.map((t) => (
+                <tr key={t}>
+                  <th scope="row">{COUNT_SHORT[t]}</th>
+                  {sections.map((x, i) => {
                     const n = x.proctorCounts[t] ?? 0;
-                    return <td key={t} className={n === 0 ? 'zero' : t === 'WindowResized' ? 'warn' : 'hot'}>{n}</td>;
+                    const tone = n === 0 ? 'zero' : t === 'WindowResized' || t === 'FocusLost' ? 'warn' : 'hot';
+                    return <td key={x.attemptSectionId} className={`${tone}${i === selected ? ' selected' : ''}`} onClick={() => onSelect(i)}>{n}</td>;
                   })}
                 </tr>
               ))}
