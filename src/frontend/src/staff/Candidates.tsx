@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { staffApi } from '../api';
 import type { AttemptStatus, CandidateFilters, CandidateRow, IssuedCode, ReferralSource } from '../api/types';
 import {
@@ -31,7 +31,19 @@ function overall(r: CandidateRow) {
 export default function Candidates() {
   const user = useStaff();
   const navigate = useNavigate();
-  const [filters, setFilters] = useState<CandidateFilters>({});
+  // The dashboard cards link here with ?status=…, so start from that and keep the address in step.
+  const [params, setParams] = useSearchParams();
+  const [filters, setFilters] = useState<CandidateFilters>(() => {
+    const s = params.get('status') as AttemptStatus | null;
+    return s && STATUS_ORDER.includes(s) ? { status: s } : {};
+  });
+  useEffect(() => {
+    const want = filters.status || null;
+    if (params.get('status') === want) return;
+    const next = new URLSearchParams(params);
+    if (want) next.set('status', want); else next.delete('status');
+    setParams(next, { replace: true });
+  }, [filters.status, params, setParams]);
   const onFilters = useCallback((f: CandidateFilters) => setFilters(f), []);
   // Status is filtered here rather than on the server, so the chips can show a count for every status.
   const serverFilters = useMemo(() => ({ ...filters, status: '' as const }), [filters]);

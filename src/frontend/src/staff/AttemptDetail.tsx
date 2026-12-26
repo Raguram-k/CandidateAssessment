@@ -78,8 +78,15 @@ export default function AttemptDetailPage() {
 
       <div className="detail-grid">
         <div className="stack">
-          <SummaryTiles a={a} />
-          <div className="card dash-card">
+          <SummaryTiles a={a} selected={Math.min(tab, a.sections.length - 1)} onOpen={(i) => {
+            setTab(i);
+            // Bring the answers into view; skip the scroll if they are already on screen.
+            const el = document.getElementById('section-answers');
+            if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+              el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+            }
+          }} />
+          <div className="card dash-card" id="section-answers" style={{ scrollMarginTop: 16 }}>
             {a.sections.length === 0 ? (
               <div className="empty">The candidate hasn’t started any section yet.</div>
             ) : (
@@ -194,7 +201,7 @@ export default function AttemptDetailPage() {
   );
 }
 
-function SummaryTiles({ a }: { a: AttemptDetail }) {
+function SummaryTiles({ a, selected, onOpen }: { a: AttemptDetail; selected: number; onOpen: (index: number) => void }) {
   const closed = a.sections.filter((s) => s.status === 'Closed');
   const total = closed.reduce((s, x) => s + (x.score ?? 0), 0);
   const max = closed.reduce((s, x) => s + x.maxScore, 0);
@@ -207,9 +214,11 @@ function SummaryTiles({ a }: { a: AttemptDetail }) {
   return (
     <div className="dash-kpis attempt-kpis">
       {sections.map(({ code, name, tone, icon }) => {
-        const s = a.sections.find((x) => x.code === code);
+        const idx = a.sections.findIndex((x) => x.code === code);
+        const s = idx >= 0 ? a.sections[idx] : undefined;
         return (
           <StatCard key={code} tone={tone} icon={icon} label={`${name}${s?.languageName ? ` · ${s.languageName}` : ''}`}
+            onClick={s ? () => onOpen(idx) : undefined} action={`Show ${name} answers`} selected={idx >= 0 && idx === selected}
             value={s?.status === 'Closed' ? <>{s.score}{outOf(s.maxScore)}</> : <span className="muted">—</span>}
             sub={!s ? 'Not started' : s.status === 'InProgress' ? 'In progress' : s.finishedAt ? fmtDuration((Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000) + ' taken' : '—'} />
         );

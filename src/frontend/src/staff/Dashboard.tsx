@@ -69,12 +69,14 @@ export default function Dashboard() {
       <ReadinessWarning />
 
       <div className="dash-kpis">
-        <Kpi tone="blue" icon={<UsersGlyph />} label="Attempts" value={total} sub={thisWeek > 0 ? `+${thisWeek} registered this week` : 'all time'} delay={0} />
-        <Kpi tone="violet" icon={<ClockGlyph />} label="Waiting to start" value={waiting}
-          sub={<Link to="/staff/candidates">View candidates →</Link>} delay={1} />
-        <Kpi tone="cyan" icon={<PulseGlyph />} label="Testing now" value={testing} sub="sections open" delay={2} live={testing > 0} />
+        <Kpi tone="blue" icon={<UsersGlyph />} label="Attempts" value={total} sub={thisWeek > 0 ? `+${thisWeek} registered this week` : 'all time'} delay={0}
+          to="/staff/candidates" action="See all attempts" />
+        <Kpi tone="violet" icon={<ClockGlyph />} label="Waiting to start" value={waiting} sub="not started yet" delay={1}
+          to="/staff/candidates?status=Invited" action="See who is waiting" />
+        <Kpi tone="cyan" icon={<PulseGlyph />} label="Testing now" value={testing} sub="sections open" delay={2} live={testing > 0}
+          to="/staff/candidates?status=InProgress" action="See who is testing" />
         <Kpi tone="green" icon={<CheckGlyph />} label="Completed" value={completed} sub={`${pct(completed, total)}% of attempts`} delay={3}
-          meter={pct(completed, total)} />
+          meter={pct(completed, total)} to="/staff/candidates?status=Completed" action="See completed attempts" />
       </div>
 
       <div className="dash-grid">
@@ -149,11 +151,13 @@ function Empty({ text }: { text: string }) {
   return <p className="muted dash-empty">{text}</p>;
 }
 
-function Kpi({ tone, icon, label, value, sub, delay, live, meter }: {
+function Kpi({ tone, icon, label, value, sub, delay, live, meter, to, action }: {
   tone: string; icon: ReactNode; label: string; value: number; sub?: ReactNode; delay: number; live?: boolean; meter?: number;
+  /** Where the card goes when clicked, and the words for it (shown on hover, read by screen readers). */
+  to?: string; action?: string;
 }) {
-  return (
-    <div className={`card kpi kpi-${tone} dash-rise`} style={{ animationDelay: `${delay * 0.05}s` }}>
+  const body = (
+    <>
       <div className="kpi-row">
         <span className="kpi-icon" aria-hidden="true">{icon}</span>
         <div className="kpi-main">
@@ -163,8 +167,14 @@ function Kpi({ tone, icon, label, value, sub, delay, live, meter }: {
       </div>
       {sub && <div className="kpi-sub">{sub}</div>}
       {meter !== undefined && <div className="kpi-meter" aria-hidden="true"><span style={{ width: `${meter}%` }} /></div>}
-    </div>
+      {to && <span className="kpi-go" aria-hidden="true"><ArrowGlyph /></span>}
+    </>
   );
+  const className = `card kpi kpi-${tone} dash-rise${to ? ' kpi-link' : ''}`;
+  const style = { animationDelay: `${delay * 0.05}s` };
+  return to
+    ? <Link to={to} className={className} style={style} title={action} aria-label={`${label}: ${value}. ${action ?? ''}`.trim()}>{body}</Link>
+    : <div className={className} style={style}>{body}</div>;
 }
 
 function WeekChart({ weeks }: { weeks: { weekStart: string; count: number }[] }) {
@@ -260,4 +270,5 @@ const BarsGlyph = () => <Glyph><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></G
 const DonutGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 3v5M21 12h-5" /></Glyph>;
 const FunnelGlyph = () => <Glyph><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" /></Glyph>;
 const TargetGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></Glyph>;
+const ArrowGlyph = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 const LayersGlyph = () => <Glyph><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></Glyph>;

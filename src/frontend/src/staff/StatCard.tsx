@@ -2,9 +2,13 @@ import type { ReactNode } from 'react';
 import './dashboard.css';
 
 /** A summary card in the dashboard's KPI style: icon tile, tinted background, coloured top edge and corner glow. */
-export function StatCard({ tone, icon, label, value, sub }: { tone: string; icon: ReactNode; label: string; value: ReactNode; sub: ReactNode }) {
-  return (
-    <div className={`card kpi kpi-${tone}`}>
+export function StatCard({ tone, icon, label, value, sub, onClick, action, selected }: {
+  tone: string; icon: ReactNode; label: string; value: ReactNode; sub: ReactNode;
+  /** Makes the card a button; `action` is its tooltip and spoken name, `selected` marks the one showing. */
+  onClick?: () => void; action?: string; selected?: boolean;
+}) {
+  const body = (
+    <>
       <div className="kpi-row">
         <span className="kpi-icon" aria-hidden="true">{icon}</span>
         <div className="kpi-main">
@@ -13,8 +17,12 @@ export function StatCard({ tone, icon, label, value, sub }: { tone: string; icon
         </div>
       </div>
       <div className="kpi-sub">{sub}</div>
-    </div>
+      {onClick && <span className="kpi-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>}
+    </>
   );
+  return onClick
+    ? <button type="button" className={`card kpi kpi-${tone} kpi-link${selected ? ' is-selected' : ''}`} onClick={onClick} title={action} aria-pressed={!!selected}>{body}</button>
+    : <div className={`card kpi kpi-${tone}`}>{body}</div>;
 }
 
 const iconProps = { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
